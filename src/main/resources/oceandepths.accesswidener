@@ -1,0 +1,15 @@
+accessWidener v2 named
+
+# Registering the Continents multi-noise biome preset (ContinentsBiomeSource).
+accessible class net/minecraft/world/level/biome/MultiNoiseBiomeSourceParameterList$Preset$SourceProvider
+accessible field net/minecraft/world/level/biome/MultiNoiseBiomeSourceParameterList$Preset BY_NAME Ljava/util/Map;
+mutable field net/minecraft/world/level/biome/MultiNoiseBiomeSourceParameterList$Preset BY_NAME Ljava/util/Map;
+
+# Rescaling structure placement for Continents worlds only (ContinentsStructures).
+accessible field net/minecraft/world/level/chunk/ChunkGeneratorStructureState possibleStructureSets Ljava/util/List;
+mutable field net/minecraft/world/level/chunk/ChunkGeneratorStructureState possibleStructureSets Ljava/util/List;
+accessible method net/minecraft/world/level/levelgen/structure/placement/StructurePlacement locateOffset ()Lnet/minecraft/core/Vec3i;
+accessible method net/minecraft/world/level/levelgen/structure/placement/StructurePlacement frequencyReductionMethod ()Lnet/minecraft/world/level/levelgen/structure/placement/StructurePlacement$FrequencyReductionMethod;
+accessible method net/minecraft/world/level/levelgen/structure/placement/StructurePlacement frequency ()F
+accessible method net/minecraft/world/level/levelgen/structure/placement/StructurePlacement salt ()I
+accessible method net/minecraft/world/level/levelgen/structure/placement/StructurePlacement exclusionZone ()Ljava/util/Optional;

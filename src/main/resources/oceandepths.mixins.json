@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "package": "com.oceandepths.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ChunkGeneratorMixin",
+    "ClimateMixin",
+    "LocateCommandMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

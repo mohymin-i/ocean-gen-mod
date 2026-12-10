@@ -1,0 +1,22 @@
+{
+  "feature": "oceandepths:dense_icebergs",
+  "placement": [
+    {
+      "type": "oceandepths:continents_only"
+    },
+    {
+      "type": "minecraft:rarity_filter",
+      "chance": 8
+    },
+    {
+      "type": "minecraft:in_square"
+    },
+    {
+      "type": "minecraft:heightmap",
+      "heightmap": "MOTION_BLOCKING"
+    },
+    {
+      "type": "minecraft:biome"
+    }
+  ]
+}

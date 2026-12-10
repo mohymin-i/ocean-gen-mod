@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:flat_cache",
+  "argument": {
+    "type": "minecraft:add",
+    "argument1": "oceandepths:continents/base",
+    "argument2": {
+      "type": "minecraft:mul",
+      "argument1": "oceandepths:continents/open_ocean_weight",
+      "argument2": {
+        "type": "minecraft:add",
+        "argument1": "oceandepths:continents/ocean_islands",
+        "argument2": "oceandepths:continents/mushroom_islands"
+      }
+    }
+  }
+}
