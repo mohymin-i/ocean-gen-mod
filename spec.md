@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Ocean Depths is a Fabric mod for Minecraft Java `1.21.11` that brings back pre-1.7 style overworld generation: continents and archipelagos surrounded by oceans thousands of blocks wide, instead of modern generation where land is the majority and oceans read as large lakes.
+Ocean Depths is a Fabric mod for Minecraft Java `26.4` that brings back pre-1.7 style overworld generation: continents and archipelagos surrounded by oceans thousands of blocks wide, instead of modern generation where land is the majority and oceans read as large lakes.
 
 It does this by replacing the terrain and biome generation for one world type, the way world-generation mods such as TerraForged or Biomes O' Plenty do. It does not just add structures or floating islands on top of vanilla terrain.
 
@@ -26,10 +26,10 @@ It does this by replacing the terrain and biome generation for one world type, t
 
 - `continents` is the new continentalness. It replaces vanilla's in the noise router, so terrain shape and biome selection both follow it:
   - `base = clamp(1.2 * macro + 0.25 * minecraft:overworld/continents - 0.20, -1, 1)`.
-  - `macro` is `noise/continents_macro` (firstOctave -11, an 8,192-block base wavelength), which sets the continent and ocean layout. Vanilla continentalness adds coastline detail.
+  - `macro` is `noise/continents_macro` (base_octave -11, an 8,192-block base wavelength), which sets the continent and ocean layout. Vanilla continentalness adds coastline detail.
   - In open ocean (base below about -0.55) `ocean_islands` raises small areas above sea level, giving real islands with normal biomes, and `mushroom_islands` lowers small areas below -1.05, giving mushroom-field islands at about the vanilla rate.
-- `offset`, `factor`, `jaggedness`, `depth` and `sloped_cheese` are the vanilla 1.21.11 overworld functions, rewired to read `oceandepths:continents/continents`. `offset` also adds `sea_floor_relief` (seamounts and trenches, ±~15 blocks) faded in over the deep ocean by `deep_ocean_weight`.
-- `noise_settings/continents.json` is the vanilla overworld noise settings with the router's continents, depth, offset, factor and sloped_cheese references pointed at the functions above. The surface rule, caves, aquifers and ore veins are vanilla.
+- `offset`, `factor`, `jaggedness`, `depth`, `sloped_cheese`, `final_density`, `chunk_surface_level` and `preliminary_surface_level` are the vanilla 26.4 overworld functions, rewired to read `oceandepths:continents/continents`. `offset` also adds `sea_floor_relief` (seamounts and trenches, ±~15 blocks) faded in over the deep ocean by `deep_ocean_weight`.
+- `noise_settings/continents.json` is the vanilla overworld noise settings with every `minecraft:overworld/...` reference to a rewired function (noise router, `aquifers`, `spawn_target` and `debug_functions`) pointed at the copies above. The material rule, caves, aquifers and ore veins are vanilla.
 
 ### Biomes (`ContinentsBiomeSource`)
 
@@ -47,13 +47,13 @@ It does this by replacing the terrain and biome generation for one world type, t
   - Exclusion zones (pillager outposts away from villages) are rewired to the rescaled copy of the other set.
 - Other world types drop the mod's own structure sets (`oceandepths:cities`), so they stay vanilla.
 
-### Spawn (`SpawnSearch`, `ClimateMixin`)
+### Spawn (`SpawnSearch`, `NoiseSpawnFinderMixin`)
 
-- If vanilla's 2,048-block climate search finds no land spawn, search outward in 256-block rings up to 16,384 blocks for the nearest point that matches the noise settings' `spawn_target`. Vanilla world types essentially never reach this fallback.
+- If vanilla's 2,048-block spawn search (`NoiseSpawnFinder`) finds no land spawn, search outward in 256-block rings up to 16,384 blocks for the nearest point that matches the noise settings' `spawn_target`. Vanilla world types essentially never reach this fallback.
 
 ### Ocean decoration
 
-- Denser kelp (temperate and lukewarm), coral (warm) and icebergs (frozen). Each placed feature starts with the `oceandepths:continents_only` placement filter, because biome feature lists are shared across world types.
+- Denser kelp (temperate and lukewarm), coral (warm) and icebergs (frozen), placing vanilla's `kelp`, `warm_ocean_vegetation` and `iceberg_packed` features more often. Each placed feature starts with the `oceandepths:continents_only` placement filter, because biome feature lists are shared across world types.
 
 ## Commands
 
@@ -74,5 +74,5 @@ It does this by replacing the terrain and biome generation for one world type, t
 ## Notes
 
 - The repository's license is CC0-1.0, and the mod metadata should match.
-- The derived terrain files (`offset`, `factor`, `jaggedness`, `depth`, `sloped_cheese`, `noise_settings/continents.json`) were generated from vanilla 1.21.11 data by replacing the `minecraft:overworld/...` references. When updating Minecraft, regenerate them from the new vanilla data the same way.
+- The derived terrain files (`offset`, `factor`, `jaggedness`, `depth`, `sloped_cheese`, `final_density`, `chunk_surface_level`, `preliminary_surface_level`, `noise_settings/continents.json`) were generated from vanilla 26.4 data by replacing the `minecraft:overworld/...` references to functions that depend on continentalness. The mod's noise files use the 26.4 format; `base_amplitude` is the value `NormalNoise` would compute for the amplitude list, so it depends only on `amplitude_modifiers`, not on `base_octave`. When updating Minecraft, regenerate them from the new vanilla data the same way.
 - Keep this spec in sync with the implementation when worldgen changes.

@@ -2,7 +2,8 @@ package com.oceandepths.worldgen;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.QuartPos;
-import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.levelgen.SpawnTargetPoint;
+import net.minecraft.world.level.levelgen.densityfunction.DensitySamplerSet;
 
 import java.util.List;
 import java.util.Optional;
@@ -10,7 +11,8 @@ import java.util.Optional;
 /**
  * Wider search for a land spawn point.
  *
- * Vanilla only looks for a spawn climate (inland, not on a river) within
+ * Vanilla only looks for a point matching the noise settings' spawn_target
+ * (inland, not on a river) within
  * 2048 blocks of the origin. With oceans thousands of blocks wide the origin is
  * often far out at sea, and vanilla would then spawn the player in open water.
  * When the vanilla result is unsuitable, this searches outward in rings up to
@@ -28,8 +30,8 @@ public final class SpawnSearch {
     private SpawnSearch() {
     }
 
-    public static Optional<BlockPos> findIfVanillaFailed(List<Climate.ParameterPoint> targets, Climate.Sampler sampler, BlockPos vanillaResult) {
-        if (targets.isEmpty() || isSuitable(targets, sampler, vanillaResult.getX(), vanillaResult.getZ())) {
+    public static Optional<BlockPos> findIfVanillaFailed(List<SpawnTargetPoint> targets, DensitySamplerSet samplers, BlockPos vanillaResult) {
+        if (targets.isEmpty() || isSuitable(targets, samplers, vanillaResult.getX(), vanillaResult.getZ())) {
             return Optional.empty();
         }
         for (int radius = VANILLA_RADIUS + RING_STEP; radius <= MAX_RADIUS; radius += RING_STEP) {
@@ -37,7 +39,7 @@ public final class SpawnSearch {
             for (double angle = 0.0; angle < Math.PI * 2.0; angle += angleStep) {
                 int x = (int) Math.round(Math.sin(angle) * radius);
                 int z = (int) Math.round(Math.cos(angle) * radius);
-                if (isSuitable(targets, sampler, x, z)) {
+                if (isSuitable(targets, samplers, x, z)) {
                     return Optional.of(new BlockPos(x, 0, z));
                 }
             }
@@ -45,21 +47,15 @@ public final class SpawnSearch {
         return Optional.empty();
     }
 
-    private static boolean isSuitable(List<Climate.ParameterPoint> targets, Climate.Sampler sampler, int x, int z) {
-        Climate.TargetPoint point = sampler.sample(QuartPos.fromBlock(x), 0, QuartPos.fromBlock(z));
-        for (Climate.ParameterPoint target : targets) {
-            if (contains(target.temperature(), point.temperature())
-                && contains(target.humidity(), point.humidity())
-                && contains(target.continentalness(), point.continentalness())
-                && contains(target.erosion(), point.erosion())
-                && contains(target.weirdness(), point.weirdness())) {
+    /** A point is suitable when it lies inside every range of at least one spawn target (zero fitness penalty). */
+    private static boolean isSuitable(List<SpawnTargetPoint> targets, DensitySamplerSet samplers, int x, int z) {
+        int quartX = QuartPos.toBlock(QuartPos.fromBlock(x));
+        int quartZ = QuartPos.toBlock(QuartPos.fromBlock(z));
+        for (SpawnTargetPoint target : targets) {
+            if (target.sampleFitness(samplers, quartX, 0, quartZ) == 0L) {
                 return true;
             }
         }
         return false;
-    }
-
-    private static boolean contains(Climate.Parameter parameter, long value) {
-        return value >= parameter.min() && value <= parameter.max();
     }
 }

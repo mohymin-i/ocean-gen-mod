@@ -1,6 +1,6 @@
 # Ocean Depths
 
-Fabric mod for Minecraft Java 1.21.11 that adds a **Continents** world type: pre-1.7 style generation, with continents and archipelagos separated by oceans thousands of blocks wide, instead of modern generation where land dominates and oceans are closer to large lakes.
+Fabric mod for Minecraft Java 26.4 that adds a **Continents** world type: pre-1.7 style generation, with continents and archipelagos separated by oceans thousands of blocks wide, instead of modern generation where land dominates and oceans are closer to large lakes.
 
 The mod changes the terrain generator itself (continentalness, terrain shape and biome layout) the way world-generation mods such as TerraForged do. It does not just place structures or floating islands on top of vanilla terrain.
 
@@ -49,10 +49,10 @@ Figures come from sampling 6 seeds over 65,536 × 65,536 blocks each, compared w
 | World type entry and its translation | `data/oceandepths/worldgen/world_preset/continents.json`, `data/minecraft/tags/worldgen/world_preset/normal.json`, `assets/oceandepths/lang/en_us.json` |
 | Noise settings (vanilla overworld rewired to the new terrain) | `data/oceandepths/worldgen/noise_settings/continents.json` |
 | Continentalness, islands, mushroom islands, sea floor | `data/oceandepths/worldgen/density_function/continents/*.json`, `data/oceandepths/worldgen/noise/*.json` |
-| Terrain splines (`offset`, `factor`, `jaggedness`, `depth`, `sloped_cheese`) | vanilla 1.21.11 splines, reading `oceandepths:continents/continents` |
+| Terrain splines (`offset`, `factor`, `jaggedness`, `depth`, `sloped_cheese`) | vanilla 26.4 splines, reading `oceandepths:continents/continents` |
 | Biome layout | `ContinentsBiomeSource`: vanilla overworld parameters with narrower cold and frozen ocean temperature bands |
 | Structure density | `ContinentsStructures` and `ChunkGeneratorMixin` rescale structure placement when a Continents overworld is created |
-| Spawn fallback | `SpawnSearch` and `ClimateMixin` |
+| Spawn fallback | `SpawnSearch` and `NoiseSpawnFinderMixin` |
 | Continents-only decoration | `ContinentsOnlyFilter` placement modifier (`oceandepths:continents_only`) |
 
 The mod never overrides vanilla's own worldgen files, which is why other world types stay vanilla.
@@ -65,13 +65,13 @@ The main knobs are in `density_function/continents/base.json`:
 
 - Raise the `-0.20` bias toward 0 for more land, or lower it for more ocean (each 0.01 is about 1% of the surface).
 - Raise the `0.25` detail weight for more ragged coastlines and more coastal islands.
-- Change `noise/continents_macro.json` `firstOctave` to change continent size: -11 gives ~8k-block features, -10 halves that, -12 doubles it.
+- Change `noise/continents_macro.json` `base_octave` to change continent size: -11 gives ~8k-block features, -10 halves that, -12 doubles it.
 
 If you change how much of the world is ocean, re-measure with `/oceandepths map` and adjust the cold and frozen ocean thresholds in `ContinentsBiomeSource` to match.
 
 ## Building
 
-Requires JDK 21 or newer: `./gradlew build`. The jar is written to `build/libs/`.
+Requires JDK 25 or newer: `./gradlew build`. The jar is written to `build/libs/`.
 
 ## License
 

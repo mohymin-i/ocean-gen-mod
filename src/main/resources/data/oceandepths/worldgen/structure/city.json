@@ -10,14 +10,19 @@
       "spawns": [
         {
           "type": "minecraft:iron_golem",
-          "weight": 1,
-          "minCount": 2,
-          "maxCount": 4
+          "count": {
+            "type": "minecraft:uniform",
+            "min_inclusive": 2,
+            "max_inclusive": 4
+          },
+          "weight": 1
         }
       ]
     }
   },
-  "start_height": {"absolute": 0},
+  "start_height": {
+    "absolute": 0
+  },
   "start_pool": "oceandepths:city/town_centers",
   "step": "surface_structures",
   "terrain_adaptation": "beard_thin",

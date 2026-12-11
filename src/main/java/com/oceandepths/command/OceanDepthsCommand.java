@@ -1,7 +1,8 @@
 package com.oceandepths.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.oceandepths.OceanDepths;
 import com.oceandepths.worldgen.ContinentsWorldType;
 import net.minecraft.commands.CommandSourceStack;
@@ -16,9 +17,11 @@ import net.minecraft.util.Util;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Biomes;
-import net.minecraft.world.level.biome.Climate;
+import net.minecraft.world.level.biome.NoiseBiomeResolver;
+import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.levelgen.DensityFunction;
+import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
+import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.storage.LevelResource;
@@ -56,19 +59,19 @@ public class OceanDepthsCommand {
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal("oceandepths")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("stats")
                     .executes(ctx -> runStats(ctx.getSource(), DEFAULT_STATS_RADIUS))
-                    .then(Commands.argument("chunk_radius", IntegerArgumentType.integer(1, MAX_STATS_RADIUS))
-                        .executes(ctx -> runStats(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "chunk_radius")))))
+                    .then(Commands.argument("chunk_radius", IntegerArgument.integer(1, MAX_STATS_RADIUS))
+                        .executes(ctx -> runStats(ctx.getSource(), IntegerArgument.getInteger(ctx, "chunk_radius")))))
                 .then(Commands.literal("map")
                     .executes(ctx -> runMap(ctx.getSource(), DEFAULT_MAP_RADIUS, DEFAULT_MAP_SCALE))
-                    .then(Commands.argument("block_radius", IntegerArgumentType.integer(256, MAX_MAP_RADIUS))
-                        .executes(ctx -> runMap(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "block_radius"), DEFAULT_MAP_SCALE))
-                        .then(Commands.argument("blocks_per_pixel", IntegerArgumentType.integer(4, 512))
+                    .then(Commands.argument("block_radius", IntegerArgument.integer(256, MAX_MAP_RADIUS))
+                        .executes(ctx -> runMap(ctx.getSource(), IntegerArgument.getInteger(ctx, "block_radius"), DEFAULT_MAP_SCALE))
+                        .then(Commands.argument("blocks_per_pixel", IntegerArgument.integer(4, 512))
                             .executes(ctx -> runMap(ctx.getSource(),
-                                IntegerArgumentType.getInteger(ctx, "block_radius"),
-                                IntegerArgumentType.getInteger(ctx, "blocks_per_pixel"))))))
+                                IntegerArgument.getInteger(ctx, "block_radius"),
+                                IntegerArgument.getInteger(ctx, "blocks_per_pixel"))))))
         );
     }
 
@@ -125,7 +128,11 @@ public class OceanDepthsCommand {
 
         BlockPos center = BlockPos.containing(source.getPosition());
         RandomState randomState = level.getChunkSource().randomState();
-        BiomeSource biomeSource = level.getChunkSource().getGenerator().getBiomeSource();
+        ChunkGenerator generator = level.getChunkSource().getGenerator();
+        BiomeSource biomeSource = generator.getBiomeSource();
+        DensityFunction surface = generator instanceof NoiseBasedChunkGenerator noise
+            ? noise.generatorSettings().value().noiseRouter().chunkSurfaceLevel()
+            : null;
         int seaLevel = level.getSeaLevel();
         Path out = server.getWorldPath(LevelResource.ROOT).resolve(OceanDepths.MOD_ID)
             .resolve(String.format("map_%d_%d_r%d.png", center.getX(), center.getZ(), radius)).normalize();
@@ -136,7 +143,7 @@ public class OceanDepthsCommand {
 
         CompletableFuture.supplyAsync(() -> {
             try {
-                String summary = renderMap(randomState, biomeSource, seaLevel, center, radius, scale, size, out);
+                String summary = renderMap(randomState, biomeSource, surface, seaLevel, center, radius, scale, size, out);
                 return Component.literal(String.format("Saved %s (%s). %s", out, worldType, summary));
             } catch (Exception e) {
                 OceanDepths.LOGGER.error("Failed to render ocean map", e);
@@ -146,10 +153,9 @@ public class OceanDepthsCommand {
         return 1;
     }
 
-    private static String renderMap(RandomState randomState, BiomeSource biomeSource, int seaLevel, BlockPos center,
+    private static String renderMap(RandomState randomState, BiomeSource biomeSource, DensityFunction surface, int seaLevel, BlockPos center,
                                     int radius, int scale, int size, Path out) throws Exception {
-        Climate.Sampler sampler = randomState.sampler();
-        DensityFunction surface = randomState.router().preliminarySurfaceLevel();
+        NoiseBiomeResolver biomes = biomeSource.createUncachedResolver(randomState);
         BufferedImage image = new BufferedImage(size, size, BufferedImage.TYPE_INT_RGB);
         OceanTally tally = new OceanTally();
 
@@ -157,9 +163,9 @@ public class OceanDepthsCommand {
             for (int px = 0; px < size; px++) {
                 int x = center.getX() - radius + px * scale;
                 int z = center.getZ() - radius + pz * scale;
-                int surfaceY = (int) surface.compute(new DensityFunction.SinglePointContext(x, 0, z));
+                int surfaceY = surface == null ? seaLevel : (int) randomState.sampleBlockValueUncached(surface, x, 0, z);
                 int y = Math.max(seaLevel, surfaceY);
-                Holder<Biome> biome = biomeSource.getNoiseBiome(x >> 2, y >> 2, z >> 2, sampler);
+                Holder<Biome> biome = biomes.getNoiseBiome(x >> 2, y >> 2, z >> 2);
                 tally.add(biome);
                 image.setRGB(px, pz, mapColor(biome, surfaceY, seaLevel));
             }

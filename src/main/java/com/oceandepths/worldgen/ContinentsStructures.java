@@ -6,8 +6,8 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
+import net.minecraft.world.level.levelgen.structure.placement.AbstractSpreadingStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
-import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -94,8 +94,8 @@ public final class ContinentsStructures {
             return holder;
         }
 
-        Optional<StructurePlacement.ExclusionZone> exclusion = spread.exclusionZone()
-            .map(zone -> new StructurePlacement.ExclusionZone(rescale(zone.otherSet(), done), zone.chunkCount()));
+        Optional<AbstractSpreadingStructurePlacement.ExclusionZone> exclusion = spread.exclusionZone()
+            .map(zone -> new AbstractSpreadingStructurePlacement.ExclusionZone(rescale(zone.otherSet(), done), zone.chunkCount()));
 
         int spacing = spread.spacing();
         int separation = spread.separation();

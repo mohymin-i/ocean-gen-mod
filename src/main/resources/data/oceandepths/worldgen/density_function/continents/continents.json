@@ -1,15 +1,15 @@
 {
-  "type": "minecraft:flat_cache",
-  "argument": {
+  "type": "minecraft:cache",
+  "input": {
     "type": "minecraft:add",
-    "argument1": "oceandepths:continents/base",
-    "argument2": {
+    "left": "oceandepths:continents/base",
+    "right": {
       "type": "minecraft:mul",
-      "argument1": "oceandepths:continents/open_ocean_weight",
-      "argument2": {
+      "left": "oceandepths:continents/open_ocean_weight",
+      "right": {
         "type": "minecraft:add",
-        "argument1": "oceandepths:continents/ocean_islands",
-        "argument2": "oceandepths:continents/mushroom_islands"
+        "left": "oceandepths:continents/ocean_islands",
+        "right": "oceandepths:continents/mushroom_islands"
       }
     }
   }

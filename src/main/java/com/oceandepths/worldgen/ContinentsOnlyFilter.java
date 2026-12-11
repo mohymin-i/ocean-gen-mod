@@ -9,7 +9,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.levelgen.placement.PlacementContext;
 import net.minecraft.world.level.levelgen.placement.PlacementFilter;
-import net.minecraft.world.level.levelgen.placement.PlacementModifierType;
 
 /**
  * Placement filter {@code {"type": "oceandepths:continents_only"}}.
@@ -18,27 +17,26 @@ import net.minecraft.world.level.levelgen.placement.PlacementModifierType;
  * vanilla ocean biomes would otherwise also appear in Default worlds. This
  * filter lets them place only in a Continents overworld.
  */
-public final class ContinentsOnlyFilter extends PlacementFilter {
+public final class ContinentsOnlyFilter implements PlacementFilter {
 
     public static final ContinentsOnlyFilter INSTANCE = new ContinentsOnlyFilter();
-    public static final MapCodec<ContinentsOnlyFilter> CODEC = MapCodec.unit(INSTANCE);
-    public static final PlacementModifierType<ContinentsOnlyFilter> TYPE = () -> CODEC;
+    public static final MapCodec<ContinentsOnlyFilter> CODEC = MapCodec.unit(() -> INSTANCE);
 
     private ContinentsOnlyFilter() {
     }
 
     public static void register() {
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE,
-            Identifier.fromNamespaceAndPath(OceanDepths.MOD_ID, "continents_only"), TYPE);
+            Identifier.fromNamespaceAndPath(OceanDepths.MOD_ID, "continents_only"), CODEC);
     }
 
     @Override
-    protected boolean shouldPlace(PlacementContext context, RandomSource random, BlockPos pos) {
+    public boolean shouldPlace(PlacementContext context, RandomSource random, BlockPos origin) {
         return ContinentsWorldType.isContinents(context.generator());
     }
 
     @Override
-    public PlacementModifierType<?> type() {
-        return TYPE;
+    public MapCodec<ContinentsOnlyFilter> codec() {
+        return CODEC;
     }
 }

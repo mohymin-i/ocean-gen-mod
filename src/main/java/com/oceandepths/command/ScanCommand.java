@@ -1,7 +1,8 @@
 package com.oceandepths.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.CommandSourceStack;
@@ -107,14 +108,14 @@ public class ScanCommand {
 
         dispatcher.register(
             Commands.literal("scan")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .executes(ctx -> startScan(ctx.getSource(), DEFAULT_SCAN_RADIUS))
                 .then(Commands.literal("stop")
                     .executes(ctx -> stopScan(ctx.getSource())))
                 .then(Commands.literal("status")
                     .executes(ctx -> scanStatus(ctx.getSource())))
-                .then(Commands.argument("radius", IntegerArgumentType.integer(1, MAX_SCAN_RADIUS))
-                    .executes(ctx -> startScan(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius"))))
+                .then(Commands.argument("radius", IntegerArgument.integer(1, MAX_SCAN_RADIUS))
+                    .executes(ctx -> startScan(ctx.getSource(), IntegerArgument.getInteger(ctx, "radius"))))
         );
     }
 
@@ -234,7 +235,7 @@ public class ScanCommand {
         Iterator<ChunkPos> it = loading.iterator();
         while (it.hasNext()) {
             ChunkPos cp = it.next();
-            LevelChunk chunk = chunkCache.getChunkNow(cp.x, cp.z);
+            LevelChunk chunk = chunkCache.getChunkNow(cp.x(), cp.z());
             if (chunk != null) {
                 it.remove();
                 sendChunk(chunk, cp, tick);
@@ -246,7 +247,7 @@ public class ScanCommand {
             && loading.size() + pendingForget.size() < MAX_CLIENT_PENDING
             && !pending.isEmpty()) {
             ChunkPos cp = pending.poll();
-            LevelChunk already = chunkCache.getChunkNow(cp.x, cp.z);
+            LevelChunk already = chunkCache.getChunkNow(cp.x(), cp.z());
             if (already != null) {
                 // Already FULL (e.g. within view distance) — send immediately.
                 sendChunk(already, cp, tick);
@@ -297,7 +298,7 @@ public class ScanCommand {
     private static void restoreClientChunkCacheView() {
         if (scanPlayer == null || scanPlayer.connection == null) return;
         ChunkPos current = scanPlayer.chunkPosition();
-        scanPlayer.connection.send(new ClientboundSetChunkCacheCenterPacket(current.x, current.z));
+        scanPlayer.connection.send(new ClientboundSetChunkCacheCenterPacket(current.x(), current.z()));
         scanPlayer.connection.send(new ClientboundSetChunkCacheRadiusPacket(originalClientChunkRadius));
     }
 

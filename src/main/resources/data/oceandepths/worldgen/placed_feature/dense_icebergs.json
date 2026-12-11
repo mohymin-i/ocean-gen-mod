@@ -1,5 +1,5 @@
 {
-  "feature": "oceandepths:dense_icebergs",
+  "feature": "minecraft:iceberg_packed",
   "placement": [
     {
       "type": "oceandepths:continents_only"
@@ -10,10 +10,6 @@
     },
     {
       "type": "minecraft:in_square"
-    },
-    {
-      "type": "minecraft:heightmap",
-      "heightmap": "MOTION_BLOCKING"
     },
     {
       "type": "minecraft:biome"

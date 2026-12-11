@@ -1,21 +1,21 @@
 {
-  "type": "minecraft:flat_cache",
-  "argument": {
+  "type": "minecraft:cache",
+  "input": {
     "type": "minecraft:clamp",
     "input": {
       "type": "minecraft:add",
-      "argument1": -0.2,
-      "argument2": {
+      "left": -0.2,
+      "right": {
         "type": "minecraft:add",
-        "argument1": {
+        "left": {
           "type": "minecraft:mul",
-          "argument1": 1.2,
-          "argument2": "oceandepths:continents/macro"
+          "left": 1.2,
+          "right": "oceandepths:continents/macro"
         },
-        "argument2": {
+        "right": {
           "type": "minecraft:mul",
-          "argument1": 0.25,
-          "argument2": "minecraft:overworld/continents"
+          "left": 0.25,
+          "right": "minecraft:overworld/continents"
         }
       }
     },
