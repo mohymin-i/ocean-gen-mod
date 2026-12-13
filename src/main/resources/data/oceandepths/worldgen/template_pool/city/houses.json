@@ -23,7 +23,7 @@
     {"weight": 2, "element": {"location": "minecraft:village/plains/houses/plains_cartographer_1", "processors": "minecraft:farm_plains", "projection": "rigid", "element_type": "minecraft:single_pool_element"}},
     {"weight": 2, "element": {"location": "minecraft:village/plains/houses/plains_armorer_house_1", "processors": "minecraft:farm_plains", "projection": "rigid", "element_type": "minecraft:single_pool_element"}},
     {"weight": 2, "element": {"location": "minecraft:village/plains/houses/plains_fisher_cottage_1", "processors": "minecraft:farm_plains", "projection": "rigid", "element_type": "minecraft:single_pool_element"}},
-    {"weight": 2, "element": {"location": "minecraft:village/plains/houses/plains_mason_1", "processors": "minecraft:farm_plains", "projection": "rigid", "element_type": "minecraft:single_pool_element"}},
+    {"weight": 2, "element": {"location": "minecraft:village/plains/houses/plains_masons_house_1", "processors": "minecraft:farm_plains", "projection": "rigid", "element_type": "minecraft:single_pool_element"}},
     {"weight": 2, "element": {"location": "minecraft:village/plains/houses/plains_stable_1", "processors": "minecraft:farm_plains", "projection": "rigid", "element_type": "minecraft:single_pool_element"}},
     {"weight": 2, "element": {"location": "minecraft:village/plains/houses/plains_stable_2", "processors": "minecraft:farm_plains", "projection": "rigid", "element_type": "minecraft:single_pool_element"}},
     {"weight": 1, "element": {"location": "minecraft:village/plains/houses/plains_accessory_1", "processors": "minecraft:farm_plains", "projection": "rigid", "element_type": "minecraft:single_pool_element"}},

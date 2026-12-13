@@ -31,7 +31,7 @@ Figures come from sampling 6 seeds over 65,536 × 65,536 blocks each, compared w
   - Ocean monuments: half the density per area, so with about twice as much deep ocean the world-wide count stays near vanilla.
   - Ocean ruins: 4× density.
   - Everything else (villages, temples, outposts, shipwrecks, mineshafts and so on): 2× density, to compensate for the smaller share of land. Strongholds are unchanged. Pillager outposts' keep-away distance from villages shrinks with the denser village grid (10 → 7 chunks), so outposts double too instead of being crowded out by villages.
-  - Plus an `oceandepths:city` structure (a large village-piece town) on land.
+  - Plus an `oceandepths:city` structure on land: a large plains town built from village pieces, with a denser street grid, more houses and no farms.
 - **Spawn.** If vanilla's 2,048-block spawn search finds only ocean (about 1 seed in 13 for Continents), the search widens until it finds land.
 - **Ocean decoration.** Denser kelp, coral and icebergs. Vanilla biomes are not modified, so the decoration of other world types (trees, flowers, ores, icebergs) stays exactly as in vanilla.
 - **Treasure maps and locate.** Buried treasure maps and `/locate` reach at least 200 chunks (3,200 blocks) for structures placed per chunk (buried treasure, mineshafts), because the nearest buried treasure can be across open ocean: vanilla's 50-chunk treasure-map search comes up empty for about a quarter of Continents shipwrecks. Structures placed on a grid already search thousands of chunks in vanilla and are unchanged.
