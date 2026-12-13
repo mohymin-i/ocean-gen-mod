@@ -4,6 +4,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import net.minecraft.commands.CommandPermissionLevels;
 import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -16,7 +17,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 
@@ -72,7 +72,6 @@ public class ScanCommand {
     private static final int FORGET_DELAY = 100;  // ~5 seconds
 
     private static boolean              scanning;
-    private static boolean              tickEventRegistered;  // guard against double-registration on /reload
     private static long                 totalChunks;
     private static long                 processed;
     private static long                 lastReported;
@@ -96,16 +95,19 @@ public class ScanCommand {
 
     // -----------------------------------------------------------------------
 
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // Guard: CommandRegistrationCallback fires again on /reload — only register
-        // the tick handler once for the lifetime of the process.
-        if (!tickEventRegistered) {
-            tickEventRegistered = true;
-            ServerTickEvents.START_SERVER_TICK.register(server -> {
-                if (scanning && server == activeServer) onTick(server);
-            });
-        }
+    /** Called once at mod initialization (commands are re-registered on /reload, events must not be). */
+    public static void registerEvents() {
+        ServerTickEvents.START_SERVER_TICK.register(server -> {
+            if (scanning && server == activeServer) onTick(server);
+        });
+        // A scan's state is static: end it with its server, or a later world in the
+        // same game session would find a stale "scan in progress".
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            if (scanning && server == activeServer) cleanUp();
+        });
+    }
 
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal("scan")
                 .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
@@ -225,7 +227,7 @@ public class ScanCommand {
             if (tick >= e.getValue()) {
                 if (scanPlayer.connection != null)
                     scanPlayer.connection.send(new ClientboundForgetLevelChunkPacket(e.getKey()));
-                chunkCache.removeTicketWithRadius(TicketType.FORCED, e.getKey(), 0);
+                chunkCache.removeTicketWithRadius(ChunkTickets.LOAD_ONLY, e.getKey(), 0);
                 return true;
             }
             return false;
@@ -252,7 +254,7 @@ public class ScanCommand {
                 // Already FULL (e.g. within view distance) — send immediately.
                 sendChunk(already, cp, tick);
             } else {
-                chunkCache.addTicketWithRadius(TicketType.FORCED, cp, 0);
+                chunkCache.addTicketWithRadius(ChunkTickets.LOAD_ONLY, cp, 0);
                 loading.add(cp);
             }
         }
@@ -311,7 +313,7 @@ public class ScanCommand {
 
         if (loading != null && chunkCache != null) {
             for (ChunkPos cp : loading)
-                chunkCache.removeTicketWithRadius(TicketType.FORCED, cp, 0);
+                chunkCache.removeTicketWithRadius(ChunkTickets.LOAD_ONLY, cp, 0);
         }
 
         if (pendingForget != null) {
@@ -319,7 +321,7 @@ public class ScanCommand {
                 if (scanPlayer != null && scanPlayer.connection != null)
                     scanPlayer.connection.send(new ClientboundForgetLevelChunkPacket(cp));
                 if (chunkCache != null)
-                    chunkCache.removeTicketWithRadius(TicketType.FORCED, cp, 0);
+                    chunkCache.removeTicketWithRadius(ChunkTickets.LOAD_ONLY, cp, 0);
             }
         }
 

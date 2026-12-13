@@ -2,12 +2,16 @@ package com.oceandepths.worldgen;
 
 import com.oceandepths.OceanDepths;
 import net.minecraft.core.Holder;
+import net.minecraft.core.HolderSet;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.chunk.ChunkGeneratorStructureState;
 import net.minecraft.world.level.levelgen.structure.BuiltinStructureSets;
+import net.minecraft.world.level.levelgen.structure.Structure;
 import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.placement.AbstractSpreadingStructurePlacement;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
+import net.minecraft.world.level.levelgen.structure.placement.StructurePlacement;
 
 import java.util.ArrayList;
 import java.util.IdentityHashMap;
@@ -31,12 +35,27 @@ import java.util.Optional;
  *     count stays near vanilla
  *   - ocean ruins:     x4
  *   - everything else: x2 (strongholds use concentric rings and are left alone)
+ *
+ * Exclusion zones (pillager outposts keep 10 chunks away from village grid
+ * points) shrink by the same linear factor as the grid they test against.
+ * Otherwise the denser village grid would exclude most outposts and they would
+ * end up about as dense as vanilla instead of x2.
  */
 public final class ContinentsStructures {
 
     private static final double DEFAULT_MULTIPLIER = 2.0;
     private static final double OCEAN_MONUMENT_MULTIPLIER = 0.5;
     private static final double OCEAN_RUIN_MULTIPLIER = 4.0;
+
+    /**
+     * Minimum reach, in chunks, of map and /locate searches in Continents
+     * worlds. Vanilla's radius counts placement grid cells, which already spans
+     * thousands of chunks for grid-placed structures, but only 50 chunks for
+     * treasure maps of per-chunk structures such as buried treasure. Measured
+     * on Continents oceans, the nearest buried treasure is beyond 50 chunks
+     * for about a quarter of shipwrecks and within 200 chunks for all of them.
+     */
+    private static final int MIN_SEARCH_CHUNKS = 200;
 
     private ContinentsStructures() {
     }
@@ -59,6 +78,32 @@ public final class ContinentsStructures {
         }
     }
 
+    /**
+     * The search radius (in placement grid cells) for a map or /locate search.
+     * In Continents worlds it is raised so the search reaches at least
+     * MIN_SEARCH_CHUNKS for the most finely spaced wanted structure; for
+     * grid-placed structures vanilla's radius already does, so only per-chunk
+     * structures are affected. Other world types keep the requested radius.
+     */
+    public static int searchRadius(ChunkGenerator generator, ServerLevel level, HolderSet<Structure> wantedStructures, int requestedRadius) {
+        if (!ContinentsWorldType.isContinents(generator)) {
+            return requestedRadius;
+        }
+        ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
+        int minSpacing = Integer.MAX_VALUE;
+        for (Holder<Structure> structure : wantedStructures) {
+            for (StructurePlacement placement : state.getPlacementsForStructure(structure)) {
+                if (placement instanceof RandomSpreadStructurePlacement spread) {
+                    minSpacing = Math.min(minSpacing, spread.spacing());
+                }
+            }
+        }
+        if (minSpacing == Integer.MAX_VALUE) {
+            return requestedRadius;
+        }
+        return Math.max(requestedRadius, Math.ceilDiv(MIN_SEARCH_CHUNKS, minSpacing));
+    }
+
     static double densityMultiplier(Holder<StructureSet> set) {
         if (set.is(BuiltinStructureSets.OCEAN_MONUMENTS)) {
             return OCEAN_MONUMENT_MULTIPLIER;
@@ -79,7 +124,8 @@ public final class ContinentsStructures {
     /**
      * Returns a holder for the rescaled set. Exclusion zones (pillager outposts
      * keep away from villages) are rewired to the rescaled copy of the other set
-     * so they test against the same grid the world actually uses.
+     * so they test against the same grid the world actually uses, and their
+     * radius shrinks with that grid.
      */
     private static Holder<StructureSet> rescale(Holder<StructureSet> holder, Map<StructureSet, Holder<StructureSet>> done) {
         StructureSet set = holder.value();
@@ -89,13 +135,18 @@ public final class ContinentsStructures {
         }
         done.put(set, holder); // placeholder, breaks exclusion-zone cycles
 
-        double multiplier = densityMultiplier(holder);
-        if (!(set.placement() instanceof RandomSpreadStructurePlacement spread) || multiplier == 1.0) {
+        if (!(set.placement() instanceof RandomSpreadStructurePlacement spread)) {
             return holder;
         }
 
-        Optional<AbstractSpreadingStructurePlacement.ExclusionZone> exclusion = spread.exclusionZone()
-            .map(zone -> new AbstractSpreadingStructurePlacement.ExclusionZone(rescale(zone.otherSet(), done), zone.chunkCount()));
+        double multiplier = densityMultiplier(holder);
+        Optional<AbstractSpreadingStructurePlacement.ExclusionZone> exclusion = spread.exclusionZone().map(zone -> {
+            int chunkCount = Math.max(1, (int) Math.round(zone.chunkCount() / Math.sqrt(densityMultiplier(zone.otherSet()))));
+            return new AbstractSpreadingStructurePlacement.ExclusionZone(rescale(zone.otherSet(), done), chunkCount);
+        });
+        if (multiplier == 1.0 && exclusion.equals(spread.exclusionZone())) {
+            return holder;
+        }
 
         int spacing = spread.spacing();
         int separation = spread.separation();

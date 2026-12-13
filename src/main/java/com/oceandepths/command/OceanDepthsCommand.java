@@ -1,24 +1,29 @@
 package com.oceandepths.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import net.minecraft.commands.CommandPermissionLevels;
-import net.minecraft.commands.arguments.IntegerArgument;
 import com.oceandepths.OceanDepths;
 import com.oceandepths.worldgen.ContinentsWorldType;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.arguments.IntegerArgument;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.Util;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.biome.BiomeSource;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.biome.NoiseBiomeResolver;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
@@ -30,14 +35,21 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
 
 /**
  * Developer tools for checking the generated world.
  *
  *   /oceandepths stats [chunk_radius]
- *       Force-generates a square of chunks around you and reports how much of
- *       the actual terrain surface is water, plus the ocean biome breakdown.
+ *       Generates a square of chunks around you and reports how much of the
+ *       actual terrain surface is water, plus the ocean biome breakdown. Chunks
+ *       load a batch at a time across server ticks, so large radii do not stall
+ *       the server. /oceandepths stats stop cancels a running measurement.
  *
  *   /oceandepths map [block_radius] [blocks_per_pixel]
  *       Renders a biome map PNG centred on you straight from the generator's
@@ -48,6 +60,7 @@ public class OceanDepthsCommand {
 
     private static final int DEFAULT_STATS_RADIUS = 32;
     private static final int MAX_STATS_RADIUS = 128;
+    private static final int STATS_BATCH_SIZE = 64;
     private static final int DEFAULT_MAP_RADIUS = 8192;
     private static final int MAX_MAP_RADIUS = 65536;
     private static final int DEFAULT_MAP_SCALE = 32;
@@ -62,6 +75,8 @@ public class OceanDepthsCommand {
                 .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .then(Commands.literal("stats")
                     .executes(ctx -> runStats(ctx.getSource(), DEFAULT_STATS_RADIUS))
+                    .then(Commands.literal("stop")
+                        .executes(ctx -> stopStats(ctx.getSource())))
                     .then(Commands.argument("chunk_radius", IntegerArgument.integer(1, MAX_STATS_RADIUS))
                         .executes(ctx -> runStats(ctx.getSource(), IntegerArgument.getInteger(ctx, "chunk_radius")))))
                 .then(Commands.literal("map")
@@ -79,37 +94,134 @@ public class OceanDepthsCommand {
     // /oceandepths stats
     // -----------------------------------------------------------------------
 
+    /** Called once at mod initialization. */
+    public static void registerEvents() {
+        ServerTickEvents.END_SERVER_TICK.register(server -> {
+            if (statsJob != null && statsJob.server == server) {
+                statsJob.tick();
+            }
+        });
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            if (statsJob != null && statsJob.server == server) {
+                statsJob.releaseTickets();
+                statsJob = null;
+            }
+        });
+    }
+
+    private static StatsJob statsJob;
+
     private static int runStats(CommandSourceStack source, int radius) {
-        ServerLevel level = source.getLevel();
-        int seaLevel = level.getSeaLevel();
+        if (statsJob != null) {
+            source.sendFailure(Component.literal(String.format(
+                "A measurement is already running (%,d / %,d chunks). Use /oceandepths stats stop to cancel it.",
+                statsJob.done, statsJob.total)));
+            return 0;
+        }
         var pos = source.getPosition();
         int centerChunkX = (int) Math.floor(pos.x) >> 4;
         int centerChunkZ = (int) Math.floor(pos.z) >> 4;
+        statsJob = new StatsJob(source, centerChunkX, centerChunkZ, radius);
+        source.sendSuccess(() -> Component.literal(String.format(
+            "Measuring %,d chunks around chunk [%d, %d]...", statsJob.total, centerChunkX, centerChunkZ)), false);
+        return 1;
+    }
 
-        OceanTally tally = new OceanTally();
-        long waterSurface = 0;
+    private static int stopStats(CommandSourceStack source) {
+        if (statsJob == null) {
+            source.sendFailure(Component.literal("No measurement is running."));
+            return 0;
+        }
+        long done = statsJob.done;
+        long total = statsJob.total;
+        statsJob.releaseTickets();
+        statsJob = null;
+        source.sendSuccess(() -> Component.literal(String.format("Measurement stopped after %,d / %,d chunks.", done, total)), false);
+        return 1;
+    }
 
-        for (int chunkX = centerChunkX - radius; chunkX <= centerChunkX + radius; chunkX++) {
-            for (int chunkZ = centerChunkZ - radius; chunkZ <= centerChunkZ + radius; chunkZ++) {
-                level.getChunk(chunkX, chunkZ);
-                for (int[] offset : SAMPLE_OFFSETS) {
-                    int x = chunkX * 16 + offset[0];
-                    int z = chunkZ * 16 + offset[1];
-                    int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
-                    if (surfaceY >= seaLevel - 1 && level.getBlockState(new BlockPos(x, surfaceY, z)).is(Blocks.WATER)) {
-                        waterSurface++;
-                    }
-                    tally.add(level.getBiome(new BlockPos(x, seaLevel, z)));
+    /** One /oceandepths stats run: loads chunks in batches and samples them as they finish generating. */
+    private static final class StatsJob {
+        final MinecraftServer server;
+        final ServerLevel level;
+        final ServerChunkCache chunks;
+        final CommandSourceStack source;
+        final Queue<ChunkPos> pending = new ArrayDeque<>();
+        final List<ChunkPos> loading = new ArrayList<>();
+        final OceanTally tally = new OceanTally();
+        final long total;
+        long done;
+        long lastReport;
+        long waterSurface;
+
+        StatsJob(CommandSourceStack source, int centerChunkX, int centerChunkZ, int radius) {
+            this.server = source.getServer();
+            this.level = source.getLevel();
+            this.chunks = level.getChunkSource();
+            this.source = source;
+            for (int chunkX = centerChunkX - radius; chunkX <= centerChunkX + radius; chunkX++) {
+                for (int chunkZ = centerChunkZ - radius; chunkZ <= centerChunkZ + radius; chunkZ++) {
+                    pending.add(new ChunkPos(chunkX, chunkZ));
                 }
+            }
+            this.total = pending.size();
+        }
+
+        void tick() {
+            Iterator<ChunkPos> it = loading.iterator();
+            while (it.hasNext()) {
+                ChunkPos pos = it.next();
+                LevelChunk chunk = chunks.getChunkNow(pos.x(), pos.z());
+                if (chunk != null) {
+                    sample(pos);
+                    chunks.removeTicketWithRadius(ChunkTickets.LOAD_ONLY, pos, 0);
+                    it.remove();
+                }
+            }
+            while (loading.size() < STATS_BATCH_SIZE && !pending.isEmpty()) {
+                ChunkPos pos = pending.poll();
+                if (chunks.getChunkNow(pos.x(), pos.z()) != null) {
+                    sample(pos);
+                } else {
+                    chunks.addTicketWithRadius(ChunkTickets.LOAD_ONLY, pos, 0);
+                    loading.add(pos);
+                }
+            }
+
+            if (pending.isEmpty() && loading.isEmpty()) {
+                statsJob = null;
+                double water = percentage(waterSurface, tally.samples);
+                source.sendSuccess(() -> Component.literal(String.format(
+                    "Ocean Depths stats (%s): %,d chunks. Water surface %.1f%%. %s",
+                    worldTypeName(level), total, water, tally.summary())), false);
+            } else if (done - lastReport >= Math.max(1000, total / 10)) {
+                lastReport = done;
+                long snapshot = done;
+                source.sendSuccess(() -> Component.literal(String.format("Measured %,d / %,d chunks...", snapshot, total)), false);
             }
         }
 
-        long chunks = (2L * radius + 1) * (2L * radius + 1);
-        double water = percentage(waterSurface, tally.samples);
-        source.sendSuccess(() -> Component.literal(String.format(
-            "Ocean Depths stats (%s): %,d chunks. Water surface %.1f%%. %s",
-            worldTypeName(level), chunks, water, tally.summary())), false);
-        return 1;
+        private void sample(ChunkPos pos) {
+            int seaLevel = level.getSeaLevel();
+            for (int[] offset : SAMPLE_OFFSETS) {
+                int x = pos.getMinBlockX() + offset[0];
+                int z = pos.getMinBlockZ() + offset[1];
+                int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z) - 1;
+                if (surfaceY >= seaLevel - 1 && level.getBlockState(new BlockPos(x, surfaceY, z)).is(Blocks.WATER)) {
+                    waterSurface++;
+                }
+                tally.add(level.getBiome(new BlockPos(x, seaLevel, z)));
+            }
+            done++;
+        }
+
+        void releaseTickets() {
+            for (ChunkPos pos : loading) {
+                chunks.removeTicketWithRadius(ChunkTickets.LOAD_ONLY, pos, 0);
+            }
+            loading.clear();
+            pending.clear();
+        }
     }
 
     // -----------------------------------------------------------------------

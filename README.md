@@ -30,16 +30,16 @@ Figures come from sampling 6 seeds over 65,536 × 65,536 blocks each, compared w
 - **Structures,** scaled per unit area in Continents worlds only:
   - Ocean monuments: half the density per area, so with about twice as much deep ocean the world-wide count stays near vanilla.
   - Ocean ruins: 4× density.
-  - Everything else (villages, temples, outposts, shipwrecks, mineshafts and so on): 2× density, to compensate for the smaller share of land. Strongholds are unchanged.
+  - Everything else (villages, temples, outposts, shipwrecks, mineshafts and so on): 2× density, to compensate for the smaller share of land. Strongholds are unchanged. Pillager outposts' keep-away distance from villages shrinks with the denser village grid (10 → 7 chunks), so outposts double too instead of being crowded out by villages.
   - Plus an `oceandepths:city` structure (a large village-piece town) on land.
 - **Spawn.** If vanilla's 2,048-block spawn search finds only ocean (about 1 seed in 13 for Continents), the search widens until it finds land.
-- **Ocean decoration.** Denser kelp, coral and icebergs, in Continents worlds only.
-- **Locate.** `/locate structure` searches up to 1,000 chunks instead of 100, because the nearest land structure can be far across an ocean. This applies to every world type.
+- **Ocean decoration.** Denser kelp, coral and icebergs. Vanilla biomes are not modified, so the decoration of other world types (trees, flowers, ores, icebergs) stays exactly as in vanilla.
+- **Treasure maps and locate.** Buried treasure maps and `/locate` reach at least 200 chunks (3,200 blocks) for structures placed per chunk (buried treasure, mineshafts), because the nearest buried treasure can be across open ocean: vanilla's 50-chunk treasure-map search comes up empty for about a quarter of Continents shipwrecks. Structures placed on a grid already search thousands of chunks in vanilla and are unchanged.
 
 ## Commands (operators)
 
 - `/oceandepths map [block_radius] [blocks_per_pixel]`: renders a biome map PNG of a large area around you, straight from the generator noise, without generating chunks. It is saved to `<world>/oceandepths/` and the ocean percentages are printed in chat. Defaults: radius 8192, 32 blocks per pixel.
-- `/oceandepths stats [chunk_radius]`: force-generates the chunks around you and reports how much of the real terrain surface is water, with the ocean biome breakdown.
+- `/oceandepths stats [chunk_radius]`: generates the chunks around you and reports how much of the real terrain surface is water, with the ocean biome breakdown. Chunks load a batch at a time across server ticks, so the server keeps running; `/oceandepths stats stop` cancels.
 - `/scan [radius]`, `/scan stop`, `/scan status`: generates chunks and streams them to your client so map mods (for example Xaero's World Map) can record them without you travelling.
 
 ## How it works
@@ -52,10 +52,11 @@ Figures come from sampling 6 seeds over 65,536 × 65,536 blocks each, compared w
 | Terrain splines (`offset`, `factor`, `jaggedness`, `depth`, `sloped_cheese`) | vanilla 26.4 splines, reading `oceandepths:continents/continents` |
 | Biome layout | `ContinentsBiomeSource`: vanilla overworld parameters with narrower cold and frozen ocean temperature bands |
 | Structure density | `ContinentsStructures` and `ChunkGeneratorMixin` rescale structure placement when a Continents overworld is created |
-| Spawn fallback | `SpawnSearch` and `NoiseSpawnFinderMixin` |
-| Continents-only decoration | `ContinentsOnlyFilter` placement modifier (`oceandepths:continents_only`) |
+| Treasure map and locate range | `ContinentsStructures.searchRadius`, called from `ChunkGeneratorMixin` |
+| Spawn fallback | `SpawnSearch` and `NoiseBasedChunkGeneratorMixin` |
+| Ocean decoration | `ContinentsDecoration` gives Continents generators their own view of the biome feature lists, with the `data/oceandepths/worldgen/placed_feature/*` features added |
 
-The mod never overrides vanilla's own worldgen files, which is why other world types stay vanilla.
+The mod never overrides vanilla's own worldgen files or adds features to vanilla biomes, and every hook checks for a Continents generator first, which is why other world types stay vanilla.
 
 ## Tuning
 

@@ -44,23 +44,27 @@ It does this by replacing the terrain and biome generation for one world type, t
 - When a Continents overworld creates its structure state, random-spread placements are replaced with rescaled copies. The global structure set registry is left alone.
   - Grid placements: spacing and separation are divided by sqrt(multiplier). Frequency-based placements (spacing 1) have their frequency multiplied instead.
   - Multipliers: ocean monuments ×0.5, ocean ruins ×4, the mod's own sets ×1, everything else ×2. Concentric-ring placement (strongholds) is unchanged.
-  - Exclusion zones (pillager outposts away from villages) are rewired to the rescaled copy of the other set.
+  - Exclusion zones (pillager outposts away from villages) are rewired to the rescaled copy of the other set, and their chunk count is divided by sqrt of the other set's multiplier (outposts: 10 → 7 chunks). With the unscaled 10-chunk zone the denser village grid would reject about two thirds of outposts instead of vanilla's ~37%, leaving outposts at about 1.05× vanilla density instead of 2×.
 - Other world types drop the mod's own structure sets (`oceandepths:cities`), so they stay vanilla.
+- Map and `/locate` searches (`ChunkGenerator.findNearestMapStructure`) in Continents worlds reach at least 200 chunks for the wanted structure with the finest random-spread spacing. The vanilla radius counts placement grid cells, so this only widens searches for per-chunk sets (buried treasure, mineshafts): treasure maps (vanilla 50 chunks) and `/locate` (100). Measured on seed 42: the nearest buried treasure is beyond 50 chunks for about a quarter of shipwrecks, and within 3,200 blocks for all of them. Other world types keep vanilla's radius.
 
-### Spawn (`SpawnSearch`, `NoiseSpawnFinderMixin`)
+### Spawn (`SpawnSearch`, `NoiseBasedChunkGeneratorMixin`)
 
-- If vanilla's 2,048-block spawn search (`NoiseSpawnFinder`) finds no land spawn, search outward in 256-block rings up to 16,384 blocks for the nearest point that matches the noise settings' `spawn_target`. Vanilla world types essentially never reach this fallback.
+- In Continents worlds, if vanilla's 2,048-block spawn search (`NoiseSpawnFinder`, called from `NoiseBasedChunkGenerator.getOrigin`) finds no land spawn, search outward in 256-block rings up to 16,384 blocks for the nearest point that matches the noise settings' `spawn_target`. The result is both the initial spawn and the dimension origin used by structure placement. Other world types keep vanilla's result.
 
 ### Ocean decoration
 
-- Denser kelp (temperate and lukewarm), coral (warm) and icebergs (frozen), placing vanilla's `kelp`, `warm_ocean_vegetation` and `iceberg_packed` features more often. Each placed feature starts with the `oceandepths:continents_only` placement filter, because biome feature lists are shared across world types.
+- Denser kelp (temperate and lukewarm), coral (warm) and icebergs (frozen), placing vanilla's `kelp`, `warm_ocean_vegetation` and `iceberg_packed` features more often (`placed_feature/dense_kelp`, `dense_coral`, `dense_icebergs`).
+- `ContinentsDecoration` adds them on server start to Continents generators only: the generator gets its own biome generation settings getter (vanilla's lists plus the additions) and its own feature order built from it. The biome registry is not modified.
+- Features must not be added to the shared biome lists (for example with Fabric's `BiomeModifications`). A feature's decoration seed is its index in the generator's per-step feature order, so adding these three to the ocean biomes moves 7 vanilla features to a new index and reseeds them in every world type, Default included.
+- Each placed feature still starts with the `oceandepths:continents_only` placement filter, as a safeguard if it ever reaches a non-Continents generator.
 
 ## Commands
 
 - `/oceandepths map [block_radius] [blocks_per_pixel]` renders a biome map PNG from the generator noise (no chunk generation) to `<world>/oceandepths/` and prints the ocean percentages.
-- `/oceandepths stats [chunk_radius]` force-generates a square of chunks and reports the water-surface share and the ocean biome breakdown.
+- `/oceandepths stats [chunk_radius]` generates a square of chunks and reports the water-surface share and the ocean biome breakdown. It loads chunks a batch at a time across server ticks, so large radii do not stall the server thread; `/oceandepths stats stop` cancels.
 - `/scan [radius]` generates chunks and streams them to the client for map mods.
-- `/locate structure` searches up to 1,000 chunks (vanilla: 100). This is global, but it only affects command search range, not generation.
+- Both load chunks with the mod's own `oceandepths:command_load` ticket, which is never saved and does not simulate chunks, so they never interfere with `/forceload`.
 
 ## Acceptance criteria
 
@@ -75,4 +79,6 @@ It does this by replacing the terrain and biome generation for one world type, t
 
 - The repository's license is CC0-1.0, and the mod metadata should match.
 - The derived terrain files (`offset`, `factor`, `jaggedness`, `depth`, `sloped_cheese`, `final_density`, `chunk_surface_level`, `preliminary_surface_level`, `noise_settings/continents.json`) were generated from vanilla 26.4 data by replacing the `minecraft:overworld/...` references to functions that depend on continentalness. The mod's noise files use the 26.4 format; `base_amplitude` is the value `NormalNoise` would compute for the amplitude list, so it depends only on `amplitude_modifiers`, not on `base_octave`. When updating Minecraft, regenerate them from the new vanilla data the same way.
+- Vanilla decoration depends on the order chunks generate in (features spill into neighbouring chunks), so two vanilla runs of the same seed differ in most chunks block for block. Check "Default is vanilla" by comparing generator inputs (structure state, the per-step feature order, the noise router), not by diffing region files.
+- The `oceandepths:city/streets` and `oceandepths:city/houses` template pools are unused: the vanilla plains town centres that `city/town_centers` places have jigsaws that target `minecraft:village/plains/streets`, so a city grows from vanilla village pools (at a larger jigsaw size and distance).
 - Keep this spec in sync with the implementation when worldgen changes.
