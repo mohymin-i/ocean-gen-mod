@@ -225,8 +225,7 @@ public class ScanCommand {
         // 1. Send forget packets for chunks Xaero has had time to process.
         pendingForget.entrySet().removeIf(e -> {
             if (tick >= e.getValue()) {
-                if (scanPlayer.connection != null)
-                    scanPlayer.connection.send(new ClientboundForgetLevelChunkPacket(e.getKey()));
+                forgetOnClient(e.getKey());
                 chunkCache.removeTicketWithRadius(ChunkTickets.LOAD_ONLY, e.getKey(), 0);
                 return true;
             }
@@ -291,6 +290,19 @@ public class ScanCommand {
         processed++;
     }
 
+    /**
+     * Tells the client to drop a chunk the scan sent, unless vanilla is also
+     * tracking it for the player (it is in their normal view). Vanilla would
+     * not send those chunks again, so forgetting them would leave holes in the
+     * world around the player.
+     */
+    private static void forgetOnClient(ChunkPos pos) {
+        if (scanPlayer == null || scanPlayer.connection == null || scanPlayer.getChunkTrackingView().contains(pos)) {
+            return;
+        }
+        scanPlayer.connection.send(new ClientboundForgetLevelChunkPacket(pos));
+    }
+
     private static void configureClientChunkCacheForScan() {
         if (scanPlayer.connection == null) return;
         scanPlayer.connection.send(new ClientboundSetChunkCacheRadiusPacket(scanClientChunkRadius));
@@ -318,8 +330,7 @@ public class ScanCommand {
 
         if (pendingForget != null) {
             for (ChunkPos cp : pendingForget.keySet()) {
-                if (scanPlayer != null && scanPlayer.connection != null)
-                    scanPlayer.connection.send(new ClientboundForgetLevelChunkPacket(cp));
+                forgetOnClient(cp);
                 if (chunkCache != null)
                     chunkCache.removeTicketWithRadius(ChunkTickets.LOAD_ONLY, cp, 0);
             }
