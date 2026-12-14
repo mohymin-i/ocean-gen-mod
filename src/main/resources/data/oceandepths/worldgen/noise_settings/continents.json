@@ -11,7 +11,7 @@
       "left": {
         "type": "minecraft:sub",
         "left": -0.225,
-        "right": "minecraft:overworld/erosion"
+        "right": "oceandepths:continents/erosion"
       },
       "right": {
         "type": "minecraft:max",
@@ -61,7 +61,7 @@
       "label": "Continents"
     },
     {
-      "function": "minecraft:overworld/erosion",
+      "function": "oceandepths:continents/erosion",
       "label": "Erosion"
     },
     {
@@ -111,7 +111,7 @@
     "chunk_surface_level": "oceandepths:continents/chunk_surface_level",
     "continents": "oceandepths:continents/continents",
     "depth": "oceandepths:continents/depth",
-    "erosion": "minecraft:overworld/erosion",
+    "erosion": "oceandepths:continents/erosion",
     "final_density": "oceandepths:continents/final_density",
     "ridges": "minecraft:overworld/ridges",
     "temperature": "minecraft:overworld/temperature",
@@ -124,7 +124,7 @@
         -0.11,
         1.0
       ],
-      "minecraft:overworld/erosion": [
+      "oceandepths:continents/erosion": [
         -1.0,
         1.0
       ],
@@ -146,7 +146,7 @@
         -0.11,
         1.0
       ],
-      "minecraft:overworld/erosion": [
+      "oceandepths:continents/erosion": [
         -1.0,
         1.0
       ],

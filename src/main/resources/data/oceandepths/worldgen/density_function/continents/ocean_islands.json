@@ -1,20 +1,5 @@
 {
-  "type": "minecraft:mul",
-  "left": 4.0,
-  "right": {
-    "type": "minecraft:max",
-    "left": 0.0,
-    "right": {
-      "type": "minecraft:add",
-      "left": -0.45,
-      "right": {
-        "type": "minecraft:noise",
-        "noise": "oceandepths:ocean_islands",
-        "shift_x": "minecraft:shift_x",
-        "shift_z": "minecraft:shift_z",
-        "xz_scale": 0.25,
-        "y_scale": 0.0
-      }
-    }
-  }
+  "type": "minecraft:max",
+  "left": "oceandepths:continents/island_chains",
+  "right": "oceandepths:continents/seamounts"
 }

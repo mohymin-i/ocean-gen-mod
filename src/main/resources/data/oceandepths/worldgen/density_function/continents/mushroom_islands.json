@@ -1,20 +1,20 @@
 {
   "type": "minecraft:mul",
-  "left": -3.0,
+  "left": -1.5,
   "right": {
     "type": "minecraft:max",
     "left": 0.0,
     "right": {
-      "type": "minecraft:add",
-      "left": -0.58,
-      "right": {
+      "type": "minecraft:sub",
+      "left": {
         "type": "minecraft:noise",
         "noise": "oceandepths:mushroom_islands",
         "shift_x": "minecraft:shift_x",
         "shift_z": "minecraft:shift_z",
         "xz_scale": 0.25,
         "y_scale": 0.0
-      }
+      },
+      "right": 0.48
     }
   }
 }

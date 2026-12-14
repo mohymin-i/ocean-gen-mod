@@ -31,8 +31,9 @@ import java.util.Optional;
  * Density is per unit area. Grid-based placements scale spacing and
  * separation by 1/sqrt(multiplier); frequency-based ones (spacing 1, such as
  * mineshafts and buried treasure) scale their frequency instead.
- *   - ocean monuments: x0.5 per area, so with ~2x the deep ocean the world-wide
- *     count stays near vanilla
+ *   - ocean monuments: x0.4 per area. Monuments need deep ocean, and Continents
+ *     worlds have about 2.5x vanilla's share of it, so the world-wide count
+ *     stays near vanilla (0.97x measured over 6 seeds; x0.5 gave 1.26x).
  *   - ocean ruins:     x4
  *   - everything else: x2 (strongholds use concentric rings and are left alone)
  *
@@ -44,7 +45,7 @@ import java.util.Optional;
 public final class ContinentsStructures {
 
     private static final double DEFAULT_MULTIPLIER = 2.0;
-    private static final double OCEAN_MONUMENT_MULTIPLIER = 0.5;
+    private static final double OCEAN_MONUMENT_MULTIPLIER = 0.4;
     private static final double OCEAN_RUIN_MULTIPLIER = 4.0;
 
     /**
@@ -126,7 +127,11 @@ public final class ContinentsStructures {
      * keep away from villages) are rewired to the rescaled copy of the other set
      * so they test against the same grid the world actually uses, and their
      * radius shrinks with that grid.
+     *
+     * ExclusionZone is deprecated in vanilla, but vanilla's pillager outposts
+     * still use it, so the copies must carry it over.
      */
+    @SuppressWarnings("deprecation")
     private static Holder<StructureSet> rescale(Holder<StructureSet> holder, Map<StructureSet, Holder<StructureSet>> done) {
         StructureSet set = holder.value();
         Holder<StructureSet> existing = done.get(set);
