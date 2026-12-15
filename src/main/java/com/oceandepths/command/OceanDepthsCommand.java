@@ -37,7 +37,10 @@ import net.minecraft.world.level.levelgen.densityfunction.DensityFunction;
 import net.minecraft.world.level.levelgen.densityfunction.SamplerContext;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
+import net.minecraft.world.level.levelgen.LegacyRandomSource;
+import net.minecraft.world.level.levelgen.WorldgenRandom;
 import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureSet;
 import net.minecraft.world.level.levelgen.structure.placement.RandomSpreadStructurePlacement;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -52,6 +55,7 @@ import java.util.Iterator;
 import java.util.List;
 import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
+import java.util.function.Predicate;
 import java.util.stream.IntStream;
 
 /**
@@ -88,7 +92,10 @@ import java.util.stream.IntStream;
  *   /oceandepths structures <structure> [block_radius]
  *       Counts how many of a structure would generate in a square centred on
  *       you, from this world's own placement grid (rescaled in Continents
- *       worlds) and the same biome checks /locate uses. No chunks are generated.
+ *       worlds) and the same biome checks /locate uses. When a structure set
+ *       holds several structures (village types, city and abandoned city), it
+ *       picks between them as vanilla does, so each is counted only where it
+ *       wins. No chunks are generated.
  */
 public class OceanDepthsCommand {
 
@@ -578,14 +585,17 @@ public class OceanDepthsCommand {
             return 0;
         }
         Holder<Structure> structure = found.get();
+        ResourceKey<Structure> key = ResourceKey.create(Registries.STRUCTURE, id);
         ServerLevel level = source.getLevel();
         ServerChunkCache chunkSource = level.getChunkSource();
         ChunkGeneratorStructureState state = chunkSource.getGeneratorState();
-        List<RandomSpreadStructurePlacement> placements = state.getPlacementsForStructure(structure).stream()
-            .filter(RandomSpreadStructurePlacement.class::isInstance)
-            .map(RandomSpreadStructurePlacement.class::cast)
+        // The state's own sets, so Continents worlds count on their rescaled grids.
+        List<StructureSet> sets = state.possibleStructureSets().stream()
+            .map(Holder::value)
+            .filter(set -> set.placement() instanceof RandomSpreadStructurePlacement
+                && set.structures().stream().anyMatch(entry -> entry.structure().is(key)))
             .toList();
-        if (placements.isEmpty()) {
+        if (sets.isEmpty()) {
             source.sendFailure(Component.literal(id + " is not placed on a random-spread grid in this dimension."));
             return 0;
         }
@@ -599,14 +609,16 @@ public class OceanDepthsCommand {
         RandomState randomState = chunkSource.randomState();
         long seed = state.getLevelSeed();
         String worldType = worldTypeName(level);
+        int firstSpacing = ((RandomSpreadStructurePlacement) sets.getFirst().placement()).spacing();
         source.sendSuccess(() -> Component.literal(String.format(
-            "Counting %s within %,d blocks (spacing %d chunks)...", id, radius, placements.getFirst().spacing())), false);
+            "Counting %s within %,d blocks (spacing %d chunks)...", id, radius, firstSpacing)), false);
 
         CompletableFuture.supplyAsync(() -> {
             Climate.Sampler sampler = randomState.createClimateSampler(SamplerContext.builder().enableCaches().build());
             long cells = 0;
             long generated = 0;
-            for (RandomSpreadStructurePlacement placement : placements) {
+            for (StructureSet set : sets) {
+                RandomSpreadStructurePlacement placement = (RandomSpreadStructurePlacement) set.placement();
                 int spacing = placement.spacing();
                 for (int gridX = Math.floorDiv(minChunkX, spacing); gridX <= Math.floorDiv(maxChunkX, spacing); gridX++) {
                     for (int gridZ = Math.floorDiv(minChunkZ, spacing); gridZ <= Math.floorDiv(maxChunkZ, spacing); gridZ++) {
@@ -615,12 +627,15 @@ public class OceanDepthsCommand {
                             continue;
                         }
                         cells++;
-                        // Frequency and exclusion zones, then the structure's own biome and terrain checks.
-                        if (placement.isStructureChunk(state, chunk.x(), chunk.z())
-                            && structure.value().findValidGenerationPoint(new Structure.GenerationContext(
-                                server.registryAccess(), generator, generator.getBiomeSource(), sampler, randomState,
-                                server.getStructureTemplateManager(), seed, chunk, level, structure.value().biomes()::contains)).isPresent()) {
-                            generated++;
+                        // Frequency and exclusion zones, then the set's pick and the structure's own biome and terrain checks.
+                        if (placement.isStructureChunk(state, chunk.x(), chunk.z())) {
+                            Holder<Structure> picked = pickStructure(set, seed, chunk, candidate -> candidate.value().findValidGenerationPoint(
+                                new Structure.GenerationContext(server.registryAccess(), generator, generator.getBiomeSource(), sampler,
+                                    randomState, server.getStructureTemplateManager(), seed, chunk, level,
+                                    candidate.value().biomes()::contains)).isPresent());
+                            if (picked != null && picked.is(key)) {
+                                generated++;
+                            }
                         }
                     }
                 }
@@ -634,6 +649,40 @@ public class OceanDepthsCommand {
             return Component.literal("Counting failed: " + e.getMessage());
         }).thenAcceptAsync(message -> source.sendSuccess(() -> message, false), server);
         return 1;
+    }
+
+    /**
+     * The structure a set generates in a chunk, chosen as
+     * {@link StructureSet#tryGenerateStartInChunk} does: a weighted pick seeded
+     * from the chunk, dropping each choice that cannot generate until one can.
+     */
+    private static Holder<Structure> pickStructure(StructureSet set, long seed, ChunkPos chunk, Predicate<Holder<Structure>> canGenerate) {
+        List<StructureSet.StructureSelectionEntry> options = new ArrayList<>(set.structures());
+        if (options.size() == 1) {
+            Holder<Structure> only = options.getFirst().structure();
+            return canGenerate.test(only) ? only : null;
+        }
+        WorldgenRandom random = new WorldgenRandom(new LegacyRandomSource(0L));
+        random.setLargeFeatureSeed(seed, chunk.x(), chunk.z());
+        int total = options.stream().mapToInt(StructureSet.StructureSelectionEntry::weight).sum();
+        while (!options.isEmpty()) {
+            int choice = random.nextInt(total);
+            int index = 0;
+            for (StructureSet.StructureSelectionEntry option : options) {
+                choice -= option.weight();
+                if (choice < 0) {
+                    break;
+                }
+                index++;
+            }
+            StructureSet.StructureSelectionEntry selected = options.get(index);
+            if (canGenerate.test(selected.structure())) {
+                return selected.structure();
+            }
+            options.remove(index);
+            total -= selected.weight();
+        }
+        return null;
     }
 
     private interface ImageJob {

@@ -53,6 +53,9 @@ world types must stay vanilla; everything is gated on `ContinentsWorldType.isCon
   desert_pyramids/igloos/jungle_temples/swamp_huts 32/8, pillager_outposts 32/8 freq 0.2 (exclusion
   from villages), trail_ruins 34/8, trial_chambers 34/12, woodland_mansions 80/20, ancient_cities 24/8,
   buried_treasures and mineshafts spacing 1 with frequency 0.01 and 0.004.
+- The mod's own set `oceandepths:cities` (96/24, never rescaled): `city` weight 2, `abandoned_city` weight 3
+  (same biomes, so the set's weighted pick makes 3 in 5 abandoned). Check a city with zombie_villager vs
+  villager counts after forceloading it; `/locate` is exact (it generates structure starts to check).
 - Continents rescale: spacing/sqrt(m); m = monuments 0.4 (32->51), ocean ruins 4 (20->10), others 2
   (e.g. villages 34->24), spacing-1 sets get frequency*m. Strongholds unchanged.
 

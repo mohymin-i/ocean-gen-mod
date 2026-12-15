@@ -2,7 +2,11 @@
   "structures": [
     {
       "structure": "oceandepths:city",
-      "weight": 1
+      "weight": 2
+    },
+    {
+      "structure": "oceandepths:abandoned_city",
+      "weight": 3
     }
   ],
   "placement": {
