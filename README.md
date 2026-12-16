@@ -85,4 +85,4 @@ Requires JDK 25 or newer: `./gradlew build`. The jar is written to `build/libs/`
 
 ## License
 
-CC0-1.0
+MIT. See [LICENSE](LICENSE).
