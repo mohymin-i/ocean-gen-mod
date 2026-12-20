@@ -14,6 +14,7 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Locale;
 import java.util.stream.IntStream;
 
 /**
@@ -81,7 +82,7 @@ final class TerrainImages {
         Files.createDirectories(out.getParent());
         ImageIO.write(image, "png", out.toFile());
         long samples = (long) size * size;
-        return String.format("Land %.1f%% (%.1f%% of it within 3 blocks of sea level), mean water depth %.0f blocks "
+        return String.format(Locale.ROOT, "Land %.1f%% (%.1f%% of it within 3 blocks of sea level), mean water depth %.0f blocks "
                 + "(%.1f%% of water 3 or fewer deep), highest point y=%d.",
             100.0 * land / samples, land == 0 ? 0.0 : 100.0 * lowLand / land,
             waterColumns == 0 ? 0.0 : (double) depthSum / waterColumns,
@@ -143,7 +144,7 @@ final class TerrainImages {
 
         Files.createDirectories(out.getParent());
         ImageIO.write(image, "png", out.toFile());
-        return String.format("%d of %d columns have land above sea level with sea water right under it.", undercut, width);
+        return String.format(Locale.ROOT, "%d of %d columns have land above sea level with sea water right under it.", undercut, width);
     }
 
     /** Hypsometric tint: blues by water depth, then green, tan, brown, grey and white by elevation. */

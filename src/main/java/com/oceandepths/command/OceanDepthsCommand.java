@@ -53,6 +53,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Queue;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Predicate;
@@ -198,7 +199,7 @@ public class OceanDepthsCommand {
 
     private static int runStats(CommandSourceStack source, int radius) {
         if (statsJob != null) {
-            source.sendFailure(Component.literal(String.format(
+            source.sendFailure(Component.literal(String.format(Locale.ROOT,
                 "A measurement is already running (%,d / %,d chunks). Use /oceandepths stats stop to cancel it.",
                 statsJob.done, statsJob.total)));
             return 0;
@@ -207,7 +208,7 @@ public class OceanDepthsCommand {
         int centerChunkX = (int) Math.floor(pos.x) >> 4;
         int centerChunkZ = (int) Math.floor(pos.z) >> 4;
         statsJob = new StatsJob(source, centerChunkX, centerChunkZ, radius);
-        source.sendSuccess(() -> Component.literal(String.format(
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Measuring %,d chunks around chunk [%d, %d]...", statsJob.total, centerChunkX, centerChunkZ)), false);
         return 1;
     }
@@ -221,7 +222,7 @@ public class OceanDepthsCommand {
         long total = statsJob.total;
         statsJob.releaseTickets();
         statsJob = null;
-        source.sendSuccess(() -> Component.literal(String.format("Measurement stopped after %,d / %,d chunks.", done, total)), false);
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Measurement stopped after %,d / %,d chunks.", done, total)), false);
         return 1;
     }
 
@@ -276,13 +277,13 @@ public class OceanDepthsCommand {
             if (pending.isEmpty() && loading.isEmpty()) {
                 statsJob = null;
                 double water = percentage(waterSurface, tally.samples);
-                source.sendSuccess(() -> Component.literal(String.format(
+                source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
                     "Ocean Depths stats (%s): %,d chunks. Water surface %.1f%%. %s",
                     worldTypeName(level), total, water, tally.summary())), false);
             } else if (done - lastReport >= Math.max(1000, total / 10)) {
                 lastReport = done;
                 long snapshot = done;
-                source.sendSuccess(() -> Component.literal(String.format("Measured %,d / %,d chunks...", snapshot, total)), false);
+                source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT, "Measured %,d / %,d chunks...", snapshot, total)), false);
             }
         }
 
@@ -318,7 +319,7 @@ public class OceanDepthsCommand {
         MinecraftServer server = source.getServer();
         int size = (2 * radius) / scale;
         if (size > MAX_MAP_PIXELS) {
-            source.sendFailure(Component.literal(String.format(
+            source.sendFailure(Component.literal(String.format(Locale.ROOT,
                 "Map would be %dx%d pixels; the limit is %d. Use a larger blocks_per_pixel.", size, size, MAX_MAP_PIXELS)));
             return 0;
         }
@@ -332,16 +333,16 @@ public class OceanDepthsCommand {
             : null;
         int seaLevel = level.getSeaLevel();
         Path out = server.getWorldPath(LevelResource.ROOT).resolve(OceanDepths.MOD_ID)
-            .resolve(String.format("map_%d_%d_r%d.png", center.getX(), center.getZ(), radius)).normalize();
+            .resolve(String.format(Locale.ROOT, "map_%d_%d_r%d.png", center.getX(), center.getZ(), radius)).normalize();
         String worldType = worldTypeName(level);
 
-        source.sendSuccess(() -> Component.literal(String.format(
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Rendering %dx%d biome map (%d blocks/pixel)...", size, size, scale)), false);
 
         CompletableFuture.supplyAsync(() -> {
             try {
                 String summary = renderMap(randomState, biomeSource, surface, seaLevel, center, radius, scale, size, out);
-                return Component.literal(String.format("Saved %s (%s). %s", out, worldType, summary));
+                return Component.literal(String.format(Locale.ROOT, "Saved %s (%s). %s", out, worldType, summary));
             } catch (Exception e) {
                 OceanDepths.LOGGER.error("Failed to render ocean map", e);
                 return Component.literal("Map rendering failed: " + e.getMessage());
@@ -428,7 +429,7 @@ public class OceanDepthsCommand {
                 count++;
             }
         }
-        return String.format(" Ocean is on average %,.0f blocks from land, %,.0f at most.", sum / count, max);
+        return String.format(Locale.ROOT, " Ocean is on average %,.0f blocks from land, %,.0f at most.", sum / count, max);
     }
 
     /** One pass of the Felzenszwalb-Huttenlocher squared distance transform (lower envelope of parabolas). */
@@ -490,7 +491,7 @@ public class OceanDepthsCommand {
     private static int runRelief(CommandSourceStack source, int radius, int scale) {
         int size = (2 * radius) / scale;
         if (size > MAX_MAP_PIXELS) {
-            source.sendFailure(Component.literal(String.format(
+            source.sendFailure(Component.literal(String.format(Locale.ROOT,
                 "Relief map would be %dx%d pixels; the limit is %d. Use a larger blocks_per_pixel.", size, size, MAX_MAP_PIXELS)));
             return 0;
         }
@@ -500,8 +501,8 @@ public class OceanDepthsCommand {
         }
         ServerLevel level = source.getLevel();
         BlockPos center = BlockPos.containing(source.getPosition());
-        Path out = outputPath(source, String.format("relief_%d_%d_r%d.png", center.getX(), center.getZ(), radius));
-        source.sendSuccess(() -> Component.literal(String.format(
+        Path out = outputPath(source, String.format(Locale.ROOT, "relief_%d_%d_r%d.png", center.getX(), center.getZ(), radius));
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Rendering %dx%d relief map (%d blocks/pixel)...", size, size, scale)), false);
         return renderInBackground(source, out, "Relief map", () -> TerrainImages.renderRelief(
             level.getChunkSource().getGenerator(), level.getChunkSource().randomState(), level, level.getSeaLevel(),
@@ -511,7 +512,7 @@ public class OceanDepthsCommand {
     private static int runSection(CommandSourceStack source, int halfLength, int scale, Direction.Axis axis) {
         int width = (2 * halfLength) / scale;
         if (width > 4 * MAX_MAP_PIXELS) {
-            source.sendFailure(Component.literal(String.format(
+            source.sendFailure(Component.literal(String.format(Locale.ROOT,
                 "Section would be %d pixels wide; the limit is %d. Use a larger blocks_per_pixel.", width, 4 * MAX_MAP_PIXELS)));
             return 0;
         }
@@ -522,8 +523,8 @@ public class OceanDepthsCommand {
         ServerLevel level = source.getLevel();
         BlockPos center = BlockPos.containing(source.getPosition());
         String direction = axis == Direction.Axis.X ? "ew" : "ns";
-        Path out = outputPath(source, String.format("section_%s_%d_%d_l%d.png", direction, center.getX(), center.getZ(), halfLength));
-        source.sendSuccess(() -> Component.literal(String.format(
+        Path out = outputPath(source, String.format(Locale.ROOT, "section_%s_%d_%d_l%d.png", direction, center.getX(), center.getZ(), halfLength));
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Rendering %s cross-section, %d blocks each way (%d blocks/pixel)...",
             axis == Direction.Axis.X ? "east-west" : "north-south", halfLength, scale)), false);
         return renderInBackground(source, out, "Section", () -> TerrainImages.renderSection(
@@ -538,7 +539,7 @@ public class OceanDepthsCommand {
     private static int runSample(CommandSourceStack source, Identifier id, int radius, int step) {
         int side = (2 * radius) / step + 1;
         if ((long) side * side > MAX_SAMPLES) {
-            source.sendFailure(Component.literal(String.format(
+            source.sendFailure(Component.literal(String.format(Locale.ROOT,
                 "That is %,d samples; the limit is %,d. Use a larger step.", (long) side * side, MAX_SAMPLES)));
             return 0;
         }
@@ -553,7 +554,7 @@ public class OceanDepthsCommand {
         DensityFunction densityFunction = function.get().value();
         BlockPos center = BlockPos.containing(source.getPosition());
         int y = level.getSeaLevel();
-        source.sendSuccess(() -> Component.literal(String.format(
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Sampling %s on a %dx%d grid (every %d blocks)...", id, side, side, step)), false);
         CompletableFuture.supplyAsync(() -> {
             float[] values = new float[side * side];
@@ -568,11 +569,11 @@ public class OceanDepthsCommand {
             for (float v : values) {
                 sum += v;
             }
-            StringBuilder text = new StringBuilder(String.format("%s: mean %.4f, min %.4f", id, sum / values.length, values[0]));
+            StringBuilder text = new StringBuilder(String.format(Locale.ROOT, "%s: mean %.4f, min %.4f", id, sum / values.length, values[0]));
             for (double q : new double[] {0.01, 0.05, 0.10, 0.25, 0.50, 0.75, 0.90, 0.95, 0.99}) {
-                text.append(String.format(", p%d %.4f", Math.round(q * 100), values[(int) (q * (values.length - 1))]));
+                text.append(String.format(Locale.ROOT, ", p%d %.4f", Math.round(q * 100), values[(int) (q * (values.length - 1))]));
             }
-            text.append(String.format(", max %.4f.", values[values.length - 1]));
+            text.append(String.format(Locale.ROOT, ", max %.4f.", values[values.length - 1]));
             return Component.literal(text.toString());
         }, Util.backgroundExecutor()).exceptionally(e -> {
             OceanDepths.LOGGER.error("Failed to sample {}", id, e);
@@ -618,7 +619,7 @@ public class OceanDepthsCommand {
         long seed = state.getLevelSeed();
         String worldType = worldTypeName(level);
         int firstSpacing = ((RandomSpreadStructurePlacement) sets.getFirst().placement()).spacing();
-        source.sendSuccess(() -> Component.literal(String.format(
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Counting %s within %,d blocks (spacing %d chunks)...", id, radius, firstSpacing)), false);
 
         CompletableFuture.supplyAsync(() -> {
@@ -649,7 +650,7 @@ public class OceanDepthsCommand {
                 }
             }
             double side = 2.0 * radius;
-            return Component.literal(String.format(
+            return Component.literal(String.format(Locale.ROOT,
                 "%s (%s): %,d in %,d x %,d blocks (%.1f per 10,000 x 10,000 blocks), from %,d placement grid cells.",
                 id, worldType, generated, (int) side, (int) side, generated * 1.0e8 / (side * side), cells));
         }, Util.backgroundExecutor()).exceptionally(e -> {
@@ -707,7 +708,7 @@ public class OceanDepthsCommand {
         CompletableFuture.supplyAsync(() -> {
             try {
                 String summary = job.render();
-                return Component.literal(String.format("Saved %s (%s). %s", out, worldType, summary));
+                return Component.literal(String.format(Locale.ROOT, "Saved %s (%s). %s", out, worldType, summary));
             } catch (Exception e) {
                 OceanDepths.LOGGER.error("Failed to render {}", what, e);
                 return Component.literal(what + " rendering failed: " + e.getMessage());
@@ -743,7 +744,7 @@ public class OceanDepthsCommand {
         }
 
         String summary() {
-            return String.format("Ocean biomes %.1f%% (non-cold %.1f%%, cold %.1f%%, frozen %.1f%%; deep %.1f%%), mushroom fields %.2f%%.",
+            return String.format(Locale.ROOT, "Ocean biomes %.1f%% (non-cold %.1f%%, cold %.1f%%, frozen %.1f%%; deep %.1f%%), mushroom fields %.2f%%.",
                 percentage(nonColdOcean + coldOcean + frozenOcean, samples),
                 percentage(nonColdOcean, samples), percentage(coldOcean, samples),
                 percentage(frozenOcean, samples), percentage(deepOcean, samples), percentage(mushroom, samples));

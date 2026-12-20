@@ -24,6 +24,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
 
@@ -170,7 +171,7 @@ public class ScanCommand {
         configureClientChunkCacheForScan();
         scanning = true;
 
-        source.sendSuccess(() -> Component.literal(String.format(
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Scan started: %,d chunks, radius %d (%d\u00d7%d, %.1f\u00d7%.1f km). " +
             "Use /scan status or /scan stop.",
             totalChunks, scanRadius, diameter, diameter,
@@ -186,7 +187,7 @@ public class ScanCommand {
         }
         long done = processed, total = totalChunks;
         cleanUp();
-        source.sendSuccess(() -> Component.literal(String.format(
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Scan stopped. %,d / %,d chunks sent (%.1f%%).",
             done, total, 100.0 * done / Math.max(1, total)
         )), false);
@@ -199,7 +200,7 @@ public class ScanCommand {
             return 1;
         }
         long done = processed, total = totalChunks;
-        source.sendSuccess(() -> Component.literal(String.format(
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Scan: %,d / %,d chunks (%.2f%%) — %d loading, %d pending client-unload, radius %d",
             done, total, 100.0 * done / Math.max(1, total),
             loading.size(), pendingForget.size(), scanRadius
@@ -224,7 +225,7 @@ public class ScanCommand {
             long done = processed, total = totalChunks;
             CommandSourceStack target = progressTarget;
             cleanUp();
-            target.sendFailure(Component.literal(String.format(
+            target.sendFailure(Component.literal(String.format(Locale.ROOT,
                 "Scan stopped because you changed dimension. %,d / %,d chunks sent.", done, total)));
             return;
         }
@@ -273,7 +274,7 @@ public class ScanCommand {
         if (processed != lastReported && processed % REPORT_EVERY == 0 && processed > 0) {
             lastReported = processed;
             long snap = processed, total = totalChunks;
-            progressTarget.sendSuccess(() -> Component.literal(String.format(
+            progressTarget.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
                 "Scan: %,d / %,d chunks (%.2f%%)", snap, total, 100.0 * snap / total
             )), false);
         }
@@ -284,7 +285,7 @@ public class ScanCommand {
             CommandSourceStack target = progressTarget;
             cleanUp();
             if (target != null) {
-                target.sendSuccess(() -> Component.literal(String.format(
+                target.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
                     "Scan complete! %,d chunks sent to Xaero's map.", snap
                 )), false);
             }
