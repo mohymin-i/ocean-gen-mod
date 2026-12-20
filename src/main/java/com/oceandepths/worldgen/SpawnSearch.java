@@ -12,14 +12,14 @@ import java.util.Optional;
  * Wider search for a land spawn point.
  *
  * Vanilla only looks for a point matching the noise settings' spawn_target
- * (inland, not on a river) within
- * 2048 blocks of the origin. With oceans thousands of blocks wide the origin is
- * often far out at sea, and vanilla would then spawn the player in open water.
- * When the vanilla result is unsuitable, this searches outward in rings up to
- * 16384 blocks and returns the nearest suitable point.
+ * (inland, not on a river) within 2048 blocks of the origin. With oceans
+ * thousands of blocks wide the origin is often far out at sea, and vanilla
+ * would then spawn the player in open water. When the vanilla result is
+ * unsuitable, this searches outward in rings 256 blocks apart, up to 16384
+ * blocks, and returns the first suitable point it finds.
  *
- * In vanilla world types the 2048-block search essentially always succeeds,
- * so this does not change where they spawn.
+ * Only Continents worlds use this (see NoiseBasedChunkGeneratorMixin). Other
+ * world types keep vanilla's spawn.
  */
 public final class SpawnSearch {
 
