@@ -1,4 +1,4 @@
-accessWidener v2 named
+accessWidener v2 official
 
 # Registering the Continents multi-noise biome preset (ContinentsBiomeSource).
 accessible class net/minecraft/world/level/biome/MultiNoiseBiomeSourceParameterList$Preset$SourceProvider
@@ -8,8 +8,14 @@ mutable field net/minecraft/world/level/biome/MultiNoiseBiomeSourceParameterList
 # Rescaling structure placement for Continents worlds only (ContinentsStructures).
 accessible field net/minecraft/world/level/chunk/ChunkGeneratorStructureState possibleStructureSets Ljava/util/List;
 mutable field net/minecraft/world/level/chunk/ChunkGeneratorStructureState possibleStructureSets Ljava/util/List;
-accessible method net/minecraft/world/level/levelgen/structure/placement/StructurePlacement locateOffset ()Lnet/minecraft/core/Vec3i;
-accessible method net/minecraft/world/level/levelgen/structure/placement/StructurePlacement frequencyReductionMethod ()Lnet/minecraft/world/level/levelgen/structure/placement/StructurePlacement$FrequencyReductionMethod;
-accessible method net/minecraft/world/level/levelgen/structure/placement/StructurePlacement frequency ()F
-accessible method net/minecraft/world/level/levelgen/structure/placement/StructurePlacement salt ()I
-accessible method net/minecraft/world/level/levelgen/structure/placement/StructurePlacement exclusionZone ()Ljava/util/Optional;
+accessible method net/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement frequencyReductionMethod ()Lnet/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement$FrequencyReductionMethod;
+accessible method net/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement frequency ()F
+accessible method net/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement salt ()I
+accessible method net/minecraft/world/level/levelgen/structure/placement/AbstractSpreadingStructurePlacement exclusionZone ()Ljava/util/Optional;
+
+# Continents-only ocean decoration (ContinentsDecoration): the Continents generator
+# gets its own view of biome generation settings and its own feature order.
+accessible field net/minecraft/world/level/chunk/ChunkGenerator generationSettingsGetter Ljava/util/function/Function;
+mutable field net/minecraft/world/level/chunk/ChunkGenerator generationSettingsGetter Ljava/util/function/Function;
+accessible field net/minecraft/world/level/chunk/ChunkGenerator featuresPerStep Ljava/util/function/Supplier;
+mutable field net/minecraft/world/level/chunk/ChunkGenerator featuresPerStep Ljava/util/function/Supplier;

@@ -1,5 +1,5 @@
 {
-  "feature": "oceandepths:dense_coral",
+  "feature": "minecraft:warm_ocean_vegetation",
   "placement": [
     {
       "type": "oceandepths:continents_only"

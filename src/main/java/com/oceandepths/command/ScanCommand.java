@@ -1,8 +1,10 @@
 package com.oceandepths.command;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
+import net.minecraft.commands.CommandPermissionLevels;
+import net.minecraft.commands.arguments.IntegerArgument;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -15,7 +17,6 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.server.level.TicketType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.LevelChunk;
 
@@ -23,6 +24,7 @@ import java.util.ArrayDeque;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashSet;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Queue;
 
@@ -71,7 +73,6 @@ public class ScanCommand {
     private static final int FORGET_DELAY = 100;  // ~5 seconds
 
     private static boolean              scanning;
-    private static boolean              tickEventRegistered;  // guard against double-registration on /reload
     private static long                 totalChunks;
     private static long                 processed;
     private static long                 lastReported;
@@ -95,26 +96,29 @@ public class ScanCommand {
 
     // -----------------------------------------------------------------------
 
-    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
-        // Guard: CommandRegistrationCallback fires again on /reload — only register
-        // the tick handler once for the lifetime of the process.
-        if (!tickEventRegistered) {
-            tickEventRegistered = true;
-            ServerTickEvents.START_SERVER_TICK.register(server -> {
-                if (scanning && server == activeServer) onTick(server);
-            });
-        }
+    /** Called once at mod initialization (commands are re-registered on /reload, events must not be). */
+    public static void registerEvents() {
+        ServerTickEvents.START_SERVER_TICK.register(server -> {
+            if (scanning && server == activeServer) onTick(server);
+        });
+        // A scan's state is static: end it with its server, or a later world in the
+        // same game session would find a stale "scan in progress".
+        ServerLifecycleEvents.SERVER_STOPPING.register(server -> {
+            if (scanning && server == activeServer) cleanUp();
+        });
+    }
 
+    public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(
             Commands.literal("scan")
-                .requires(Commands.hasPermission(Commands.LEVEL_GAMEMASTERS))
+                .requires(Commands.hasPermission(CommandPermissionLevels.LEVEL_GAMEMASTERS))
                 .executes(ctx -> startScan(ctx.getSource(), DEFAULT_SCAN_RADIUS))
                 .then(Commands.literal("stop")
                     .executes(ctx -> stopScan(ctx.getSource())))
                 .then(Commands.literal("status")
                     .executes(ctx -> scanStatus(ctx.getSource())))
-                .then(Commands.argument("radius", IntegerArgumentType.integer(1, MAX_SCAN_RADIUS))
-                    .executes(ctx -> startScan(ctx.getSource(), IntegerArgumentType.getInteger(ctx, "radius"))))
+                .then(Commands.argument("radius", IntegerArgument.integer(1, MAX_SCAN_RADIUS))
+                    .executes(ctx -> startScan(ctx.getSource(), IntegerArgument.getInteger(ctx, "radius"))))
         );
     }
 
@@ -167,7 +171,7 @@ public class ScanCommand {
         configureClientChunkCacheForScan();
         scanning = true;
 
-        source.sendSuccess(() -> Component.literal(String.format(
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Scan started: %,d chunks, radius %d (%d\u00d7%d, %.1f\u00d7%.1f km). " +
             "Use /scan status or /scan stop.",
             totalChunks, scanRadius, diameter, diameter,
@@ -183,7 +187,7 @@ public class ScanCommand {
         }
         long done = processed, total = totalChunks;
         cleanUp();
-        source.sendSuccess(() -> Component.literal(String.format(
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Scan stopped. %,d / %,d chunks sent (%.1f%%).",
             done, total, 100.0 * done / Math.max(1, total)
         )), false);
@@ -196,7 +200,7 @@ public class ScanCommand {
             return 1;
         }
         long done = processed, total = totalChunks;
-        source.sendSuccess(() -> Component.literal(String.format(
+        source.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
             "Scan: %,d / %,d chunks (%.2f%%) — %d loading, %d pending client-unload, radius %d",
             done, total, 100.0 * done / Math.max(1, total),
             loading.size(), pendingForget.size(), scanRadius
@@ -215,6 +219,17 @@ public class ScanCommand {
             return;
         }
 
+        // The chunks belong to the level the scan started in. Sent to a client that
+        // is now in another dimension, they would be drawn and mapped there.
+        if (scanPlayer.level() != scanLevel) {
+            long done = processed, total = totalChunks;
+            CommandSourceStack target = progressTarget;
+            cleanUp();
+            target.sendFailure(Component.literal(String.format(Locale.ROOT,
+                "Scan stopped because you changed dimension. %,d / %,d chunks sent.", done, total)));
+            return;
+        }
+
         // Player movement can make vanilla resend the real chunk-cache center.
         // Reassert the scan view before sending scan/forget packets this tick.
         configureClientChunkCacheForScan();
@@ -222,9 +237,8 @@ public class ScanCommand {
         // 1. Send forget packets for chunks Xaero has had time to process.
         pendingForget.entrySet().removeIf(e -> {
             if (tick >= e.getValue()) {
-                if (scanPlayer.connection != null)
-                    scanPlayer.connection.send(new ClientboundForgetLevelChunkPacket(e.getKey()));
-                chunkCache.removeTicketWithRadius(TicketType.FORCED, e.getKey(), 0);
+                forgetOnClient(e.getKey());
+                chunkCache.removeTicketWithRadius(ChunkTickets.LOAD_ONLY, e.getKey(), 0);
                 return true;
             }
             return false;
@@ -234,7 +248,7 @@ public class ScanCommand {
         Iterator<ChunkPos> it = loading.iterator();
         while (it.hasNext()) {
             ChunkPos cp = it.next();
-            LevelChunk chunk = chunkCache.getChunkNow(cp.x, cp.z);
+            LevelChunk chunk = chunkCache.getChunkNow(cp.x(), cp.z());
             if (chunk != null) {
                 it.remove();
                 sendChunk(chunk, cp, tick);
@@ -246,12 +260,12 @@ public class ScanCommand {
             && loading.size() + pendingForget.size() < MAX_CLIENT_PENDING
             && !pending.isEmpty()) {
             ChunkPos cp = pending.poll();
-            LevelChunk already = chunkCache.getChunkNow(cp.x, cp.z);
+            LevelChunk already = chunkCache.getChunkNow(cp.x(), cp.z());
             if (already != null) {
                 // Already FULL (e.g. within view distance) — send immediately.
                 sendChunk(already, cp, tick);
             } else {
-                chunkCache.addTicketWithRadius(TicketType.FORCED, cp, 0);
+                chunkCache.addTicketWithRadius(ChunkTickets.LOAD_ONLY, cp, 0);
                 loading.add(cp);
             }
         }
@@ -260,7 +274,7 @@ public class ScanCommand {
         if (processed != lastReported && processed % REPORT_EVERY == 0 && processed > 0) {
             lastReported = processed;
             long snap = processed, total = totalChunks;
-            progressTarget.sendSuccess(() -> Component.literal(String.format(
+            progressTarget.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
                 "Scan: %,d / %,d chunks (%.2f%%)", snap, total, 100.0 * snap / total
             )), false);
         }
@@ -271,7 +285,7 @@ public class ScanCommand {
             CommandSourceStack target = progressTarget;
             cleanUp();
             if (target != null) {
-                target.sendSuccess(() -> Component.literal(String.format(
+                target.sendSuccess(() -> Component.literal(String.format(Locale.ROOT,
                     "Scan complete! %,d chunks sent to Xaero's map.", snap
                 )), false);
             }
@@ -288,6 +302,19 @@ public class ScanCommand {
         processed++;
     }
 
+    /**
+     * Tells the client to drop a chunk the scan sent, unless vanilla is also
+     * tracking it for the player (it is in their normal view). Vanilla would
+     * not send those chunks again, so forgetting them would leave holes in the
+     * world around the player.
+     */
+    private static void forgetOnClient(ChunkPos pos) {
+        if (scanPlayer == null || scanPlayer.connection == null || scanPlayer.getChunkTrackingView().contains(pos)) {
+            return;
+        }
+        scanPlayer.connection.send(new ClientboundForgetLevelChunkPacket(pos));
+    }
+
     private static void configureClientChunkCacheForScan() {
         if (scanPlayer.connection == null) return;
         scanPlayer.connection.send(new ClientboundSetChunkCacheRadiusPacket(scanClientChunkRadius));
@@ -297,7 +324,7 @@ public class ScanCommand {
     private static void restoreClientChunkCacheView() {
         if (scanPlayer == null || scanPlayer.connection == null) return;
         ChunkPos current = scanPlayer.chunkPosition();
-        scanPlayer.connection.send(new ClientboundSetChunkCacheCenterPacket(current.x, current.z));
+        scanPlayer.connection.send(new ClientboundSetChunkCacheCenterPacket(current.x(), current.z()));
         scanPlayer.connection.send(new ClientboundSetChunkCacheRadiusPacket(originalClientChunkRadius));
     }
 
@@ -310,15 +337,14 @@ public class ScanCommand {
 
         if (loading != null && chunkCache != null) {
             for (ChunkPos cp : loading)
-                chunkCache.removeTicketWithRadius(TicketType.FORCED, cp, 0);
+                chunkCache.removeTicketWithRadius(ChunkTickets.LOAD_ONLY, cp, 0);
         }
 
         if (pendingForget != null) {
             for (ChunkPos cp : pendingForget.keySet()) {
-                if (scanPlayer != null && scanPlayer.connection != null)
-                    scanPlayer.connection.send(new ClientboundForgetLevelChunkPacket(cp));
+                forgetOnClient(cp);
                 if (chunkCache != null)
-                    chunkCache.removeTicketWithRadius(TicketType.FORCED, cp, 0);
+                    chunkCache.removeTicketWithRadius(ChunkTickets.LOAD_ONLY, cp, 0);
             }
         }
 

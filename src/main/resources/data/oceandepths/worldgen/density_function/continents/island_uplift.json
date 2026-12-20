@@ -1,0 +1,8 @@
+{
+  "type": "minecraft:cache",
+  "input": {
+    "type": "minecraft:mul",
+    "left": "oceandepths:continents/island_weight",
+    "right": "oceandepths:continents/ocean_islands"
+  }
+}

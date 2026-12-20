@@ -1,0 +1,35 @@
+{
+  "type": "minecraft:max",
+  "left": 0.0,
+  "right": {
+    "type": "minecraft:mul",
+    "left": {
+      "type": "minecraft:square",
+      "input": {
+        "type": "minecraft:max",
+        "left": 0.0,
+        "right": {
+          "type": "minecraft:mul",
+          "left": 2.5,
+          "right": {
+            "type": "minecraft:sub",
+            "left": {
+              "type": "minecraft:noise",
+              "noise": "oceandepths:seamounts",
+              "shift_x": "minecraft:shift_x",
+              "shift_z": "minecraft:shift_z",
+              "xz_scale": 0.25,
+              "y_scale": 0.0
+            },
+            "right": 0.35
+          }
+        }
+      }
+    },
+    "right": {
+      "type": "minecraft:sub",
+      "left": 0.15,
+      "right": "oceandepths:continents/base"
+    }
+  }
+}
