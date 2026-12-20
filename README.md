@@ -47,7 +47,7 @@ Figures are averages over 6 seeds, each sampled every 32 blocks over 65,536 × 6
 - `/oceandepths section [half_length] [blocks_per_pixel] [north_south]`: renders a vertical cross-section through where you stand (east-west, or north-south if you add the word `north_south`), showing stone, water, lava and air, and counts any overhanging land. Defaults: 512 blocks each way, 1 block per pixel.
 - `/oceandepths sample <density_function> [block_radius] [step]`: prints the mean, minimum, percentiles and maximum of a density function, such as `oceandepths:continents/continents`, over an area at sea level. For tuning the data files.
 - `/oceandepths structures <structure> [block_radius]`: counts how many of a structure (for example `minecraft:monument`) would generate in a square around you, using the world's own placement grid and the same checks as `/locate`, without generating chunks. Where structures share a placement grid (village types, inhabited and abandoned cities), it picks between them as world generation does. Default radius 16384.
-- `/scan [radius]`, `/scan stop`, `/scan status`: generates chunks and streams them to your client so map mods (for example Xaero's World Map) can record them without you travelling. Chunks inside your normal view distance stay loaded on your client when the scan moves on.
+- `/scan [radius]`, `/scan stop`, `/scan status`: generates chunks and streams them to your client so map mods (for example Xaero's World Map) can record them without you travelling. Chunks inside your normal view distance stay loaded on your client when the scan moves on. Changing dimension stops the scan.
 
 ## How it works
 

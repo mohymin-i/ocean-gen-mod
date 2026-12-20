@@ -218,6 +218,17 @@ public class ScanCommand {
             return;
         }
 
+        // The chunks belong to the level the scan started in. Sent to a client that
+        // is now in another dimension, they would be drawn and mapped there.
+        if (scanPlayer.level() != scanLevel) {
+            long done = processed, total = totalChunks;
+            CommandSourceStack target = progressTarget;
+            cleanUp();
+            target.sendFailure(Component.literal(String.format(
+                "Scan stopped because you changed dimension. %,d / %,d chunks sent.", done, total)));
+            return;
+        }
+
         // Player movement can make vanilla resend the real chunk-cache center.
         // Reassert the scan view before sending scan/forget packets this tick.
         configureClientChunkCacheForScan();
