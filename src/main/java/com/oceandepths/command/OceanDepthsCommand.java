@@ -494,6 +494,10 @@ public class OceanDepthsCommand {
                 "Relief map would be %dx%d pixels; the limit is %d. Use a larger blocks_per_pixel.", size, size, MAX_MAP_PIXELS)));
             return 0;
         }
+        if (size < 1) {
+            source.sendFailure(Component.literal("Relief map would be less than one pixel wide. Use a smaller blocks_per_pixel."));
+            return 0;
+        }
         ServerLevel level = source.getLevel();
         BlockPos center = BlockPos.containing(source.getPosition());
         Path out = outputPath(source, String.format("relief_%d_%d_r%d.png", center.getX(), center.getZ(), radius));
@@ -509,6 +513,10 @@ public class OceanDepthsCommand {
         if (width > 4 * MAX_MAP_PIXELS) {
             source.sendFailure(Component.literal(String.format(
                 "Section would be %d pixels wide; the limit is %d. Use a larger blocks_per_pixel.", width, 4 * MAX_MAP_PIXELS)));
+            return 0;
+        }
+        if (width < 1) {
+            source.sendFailure(Component.literal("Section would be less than one pixel wide. Use a smaller blocks_per_pixel."));
             return 0;
         }
         ServerLevel level = source.getLevel();
