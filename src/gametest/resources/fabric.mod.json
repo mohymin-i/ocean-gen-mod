@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "id": "oceandepths-test",
+  "version": "1.0.0",
+  "name": "Ocean Depths Game Tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "com.oceandepths.test.OceanDepthsGameTests"
+    ]
+  },
+  "depends": {
+    "oceandepths": "*"
+  }
+}

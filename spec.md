@@ -88,7 +88,7 @@ It does this by replacing the terrain and biome generation for one world type, t
 - Expanded ocean regions are water, not dry land with ocean biomes.
 - A new Default world is identical to vanilla.
 - Players spawn on land.
-- The project compiles cleanly with `./gradlew build`.
+- The project compiles cleanly and its unit and in-game tests pass with `./gradlew build`.
 
 ## Notes
 

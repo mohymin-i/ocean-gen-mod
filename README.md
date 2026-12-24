@@ -83,6 +83,11 @@ If you change how much of the world is ocean, re-measure with `/oceandepths map`
 
 Requires JDK 25 or newer: `./gradlew build`. The jar is written to `build/libs/`.
 
+`./gradlew build` also runs the tests, which GitHub Actions runs on every push:
+
+- Unit tests (`./gradlew test`, `src/test`) cover the plain arithmetic in `com.oceandepths.logic`: structure placement rescaling and the distance transform behind `/oceandepths map`.
+- In-game tests (`./gradlew runGameTest`, `src/gametest`) start a headless server, build Continents and Default generators from its registries with fixed seeds, and sample their noise without generating chunks. They check the acceptance criteria in `spec.md`: ocean share and width, cold ocean share, ocean biomes under water, islands that don't overhang the sea, structure placement and density, spawn on land, decoration only in Continents worlds, and Default staying vanilla. Each test logs what it measured.
+
 ## License
 
 MIT. See [LICENSE](LICENSE).

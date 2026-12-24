@@ -2,6 +2,7 @@ package com.oceandepths.command;
 
 import com.mojang.brigadier.CommandDispatcher;
 import com.oceandepths.OceanDepths;
+import com.oceandepths.logic.DistanceTransform;
 import com.oceandepths.worldgen.ContinentsWorldType;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
@@ -392,32 +393,18 @@ public class OceanDepthsCommand {
      * Land beyond the map edge is not seen, so use a large map.
      */
     private static String distanceToLandSummary(boolean[] ocean, int size, int scale) {
-        double far = 1.0e20;
-        double[] squared = new double[size * size];
+        boolean[] land = new boolean[ocean.length];
         boolean anyLand = false;
         boolean anyOcean = false;
-        for (int i = 0; i < squared.length; i++) {
-            squared[i] = ocean[i] ? far : 0.0;
-            anyLand |= !ocean[i];
+        for (int i = 0; i < ocean.length; i++) {
+            land[i] = !ocean[i];
+            anyLand |= land[i];
             anyOcean |= ocean[i];
         }
         if (!anyLand || !anyOcean) {
             return "";
         }
-        double[] line = new double[size];
-        double[] result = new double[size];
-        int[] parabolas = new int[size];
-        double[] bounds = new double[size + 1];
-        for (int x = 0; x < size; x++) {
-            for (int z = 0; z < size; z++) line[z] = squared[z * size + x];
-            squaredDistance1d(line, result, parabolas, bounds, size);
-            for (int z = 0; z < size; z++) squared[z * size + x] = result[z];
-        }
-        for (int z = 0; z < size; z++) {
-            System.arraycopy(squared, z * size, line, 0, size);
-            squaredDistance1d(line, result, parabolas, bounds, size);
-            System.arraycopy(result, 0, squared, z * size, size);
-        }
+        double[] squared = DistanceTransform.squaredDistances(land, size);
         double sum = 0.0;
         double max = 0.0;
         long count = 0;
@@ -430,31 +417,6 @@ public class OceanDepthsCommand {
             }
         }
         return String.format(Locale.ROOT, " Ocean is on average %,.0f blocks from land, %,.0f at most.", sum / count, max);
-    }
-
-    /** One pass of the Felzenszwalb-Huttenlocher squared distance transform (lower envelope of parabolas). */
-    private static void squaredDistance1d(double[] f, double[] d, int[] v, double[] z, int n) {
-        int k = 0;
-        v[0] = 0;
-        z[0] = Double.NEGATIVE_INFINITY;
-        z[1] = Double.POSITIVE_INFINITY;
-        for (int q = 1; q < n; q++) {
-            double s = ((f[q] + (double) q * q) - (f[v[k]] + (double) v[k] * v[k])) / (2.0 * (q - v[k]));
-            while (s <= z[k]) {
-                k--;
-                s = ((f[q] + (double) q * q) - (f[v[k]] + (double) v[k] * v[k])) / (2.0 * (q - v[k]));
-            }
-            k++;
-            v[k] = q;
-            z[k] = s;
-            z[k + 1] = Double.POSITIVE_INFINITY;
-        }
-        k = 0;
-        for (int q = 0; q < n; q++) {
-            while (z[k + 1] < q) k++;
-            double offset = q - v[k];
-            d[q] = offset * offset + f[v[k]];
-        }
     }
 
     private static int mapColor(Holder<Biome> biome, int surfaceY, int seaLevel) {

@@ -1,6 +1,7 @@
 package com.oceandepths.worldgen;
 
 import com.oceandepths.OceanDepths;
+import com.oceandepths.logic.PlacementScaling;
 import net.minecraft.core.Holder;
 import net.minecraft.core.HolderSet;
 import net.minecraft.server.level.ServerLevel;
@@ -30,7 +31,8 @@ import java.util.Optional;
  *
  * Density is per unit area. Grid-based placements scale spacing and
  * separation by 1/sqrt(multiplier); frequency-based ones (spacing 1, such as
- * mineshafts and buried treasure) scale their frequency instead.
+ * mineshafts and buried treasure) scale their frequency instead (the
+ * arithmetic is in PlacementScaling).
  *   - ocean monuments: x0.4 per area. Monuments need deep ocean, and Continents
  *     worlds have about 2.5x vanilla's share of it, so the world-wide count
  *     stays near vanilla (0.97x measured over 6 seeds; x0.5 gave 1.26x).
@@ -90,7 +92,11 @@ public final class ContinentsStructures {
         if (!ContinentsWorldType.isContinents(generator)) {
             return requestedRadius;
         }
-        ChunkGeneratorStructureState state = level.getChunkSource().getGeneratorState();
+        return searchRadius(level.getChunkSource().getGeneratorState(), wantedStructures, requestedRadius);
+    }
+
+    /** The Continents search radius for a structure state (see above). */
+    public static int searchRadius(ChunkGeneratorStructureState state, HolderSet<Structure> wantedStructures, int requestedRadius) {
         int minSpacing = Integer.MAX_VALUE;
         for (Holder<Structure> structure : wantedStructures) {
             for (StructurePlacement placement : state.getPlacementsForStructure(structure)) {
@@ -102,10 +108,11 @@ public final class ContinentsStructures {
         if (minSpacing == Integer.MAX_VALUE) {
             return requestedRadius;
         }
-        return Math.max(requestedRadius, Math.ceilDiv(MIN_SEARCH_CHUNKS, minSpacing));
+        return PlacementScaling.searchRadius(requestedRadius, minSpacing, MIN_SEARCH_CHUNKS);
     }
 
-    static double densityMultiplier(Holder<StructureSet> set) {
+    /** How many times vanilla's structures per area a set gets in Continents worlds. */
+    public static double densityMultiplier(Holder<StructureSet> set) {
         if (set.is(BuiltinStructureSets.OCEAN_MONUMENTS)) {
             return OCEAN_MONUMENT_MULTIPLIER;
         }
@@ -146,27 +153,19 @@ public final class ContinentsStructures {
 
         double multiplier = densityMultiplier(holder);
         Optional<AbstractSpreadingStructurePlacement.ExclusionZone> exclusion = spread.exclusionZone().map(zone -> {
-            int chunkCount = Math.max(1, (int) Math.round(zone.chunkCount() / Math.sqrt(densityMultiplier(zone.otherSet()))));
+            int chunkCount = PlacementScaling.exclusionChunks(zone.chunkCount(), densityMultiplier(zone.otherSet()));
             return new AbstractSpreadingStructurePlacement.ExclusionZone(rescale(zone.otherSet(), done), chunkCount);
         });
         if (multiplier == 1.0 && exclusion.equals(spread.exclusionZone())) {
             return holder;
         }
 
-        int spacing = spread.spacing();
-        int separation = spread.separation();
-        float frequency = spread.frequency();
-        if (spacing > 1) {
-            double linear = Math.sqrt(multiplier);
-            spacing = Math.max(2, (int) Math.round(spacing / linear));
-            separation = Math.min(spacing - 1, (int) Math.round(separation / linear));
-        } else {
-            frequency = (float) Math.min(1.0, frequency * multiplier);
-        }
+        PlacementScaling.Grid grid = PlacementScaling.rescale(
+            new PlacementScaling.Grid(spread.spacing(), spread.separation(), spread.frequency()), multiplier);
 
         RandomSpreadStructurePlacement placement = new RandomSpreadStructurePlacement(
-            spread.locateOffset(), spread.frequencyReductionMethod(), frequency, spread.salt(),
-            exclusion, spacing, separation, spread.spreadType());
+            spread.locateOffset(), spread.frequencyReductionMethod(), grid.frequency(), spread.salt(),
+            exclusion, grid.spacing(), grid.separation(), spread.spreadType());
         Holder<StructureSet> result = Holder.direct(new StructureSet(set.structures(), placement));
         done.put(set, result);
         return result;

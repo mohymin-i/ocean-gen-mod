@@ -75,7 +75,13 @@ public final class ContinentsDecoration {
             .forEach(generator -> install(generator, placedFeatures));
     }
 
-    private static void install(ChunkGenerator generator, HolderGetter<PlacedFeature> placedFeatures) {
+    /**
+     * Gives a Continents generator its own generation settings with the extra
+     * features, and a feature order built from them. Safe to call more than
+     * once. Public so the in-game tests can install it on generators they
+     * build themselves.
+     */
+    public static void install(ChunkGenerator generator, HolderGetter<PlacedFeature> placedFeatures) {
         if (generator.generationSettingsGetter instanceof ExtendedSettings) {
             return;
         }
