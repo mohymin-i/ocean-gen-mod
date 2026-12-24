@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Ocean Depths is a Fabric mod for Minecraft Java `26.4` that brings back pre-1.7 style overworld generation: continents and archipelagos surrounded by oceans thousands of blocks wide, instead of modern generation where land is the majority and oceans read as large lakes.
+Ocean Depths is a Fabric mod for Minecraft Java `26.4.1` that brings back pre-1.7 style overworld generation: continents and archipelagos surrounded by oceans thousands of blocks wide, instead of modern generation where land is the majority and oceans read as large lakes.
 
 It does this by replacing the terrain and biome generation for one world type, the way world-generation mods such as TerraForged or Biomes O' Plenty do. It does not just add structures or floating islands on top of vanilla terrain.
 

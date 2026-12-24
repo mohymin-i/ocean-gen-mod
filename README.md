@@ -1,11 +1,12 @@
 # Ocean Depths
 
-Fabric mod for Minecraft Java 26.4 that adds a **Continents** world type: pre-1.7 style generation, with continents and archipelagos separated by oceans thousands of blocks wide, instead of modern generation where land dominates and oceans are closer to large lakes.
+Fabric mod for Minecraft Java 26.4.1 that adds a **Continents** world type: pre-1.7 style generation, with continents and archipelagos separated by oceans thousands of blocks wide, instead of modern generation where land dominates and oceans are closer to large lakes.
 
 The mod changes the terrain generator itself (continentalness, terrain shape and biome layout) the way world-generation mods such as TerraForged do. It does not just place structures or floating islands on top of vanilla terrain. Islands out at sea are the peaks of undersea mountain ranges and seamounts that rise from a sloping sea floor.
 
 ## Using it
 
+- **Requires** Minecraft 26.4.1 (any 26.4.x release loads it), Fabric Loader 0.20.1 or newer, Fabric API and Java 25. Put the jar in the `mods` folder of the server, or of your game for singleplayer.
 - **Singleplayer:** Create New World → More → **World Type: Continents**.
 - **Dedicated server:** set `level-type=oceandepths\:continents` in `server.properties` before the world is first generated.
 
