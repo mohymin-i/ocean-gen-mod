@@ -106,6 +106,51 @@ public class OceanDepthsGameTests {
         helper.succeed();
     }
 
+    /** Every /oceandepths subcommand starts, and finishes with its result rather than an error. */
+    @GameTest(maxTicks = 600)
+    public void commandsReportTheirResults(GameTestHelper helper) {
+        java.util.Map<String, String> expected = java.util.Map.of(
+            "oceandepths map 256 64", "Saved ",
+            "oceandepths relief 64 16", "Saved ",
+            "oceandepths section 16 1 north_south", "Saved ",
+            "oceandepths sample oceandepths:continents/continents 64 32", "oceandepths:continents/continents: mean ",
+            "oceandepths stats 1", "Ocean Depths stats ",
+            // The test world is flat, so what it can place varies; a missing structure must be reported.
+            "oceandepths structures oceandepths:no_such_structure", "Unknown structure ");
+        java.util.Map<String, List<String>> replies = new java.util.HashMap<>();
+        for (String command : expected.keySet()) {
+            List<String> messages = java.util.Collections.synchronizedList(new ArrayList<>());
+            replies.put(command, messages);
+            net.minecraft.commands.CommandSource listener = new net.minecraft.commands.CommandSource() {
+                @Override
+                public void sendSystemMessage(net.minecraft.network.chat.Component message) {
+                    messages.add(message.getString());
+                }
+
+                @Override
+                public boolean acceptsSuccess() {
+                    return true;
+                }
+
+                @Override
+                public boolean acceptsFailure() {
+                    return true;
+                }
+
+                @Override
+                public boolean shouldInformAdmins() {
+                    return false;
+                }
+            };
+            var server = helper.getLevel().getServer();
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack().withSource(listener)
+                .withLevel(helper.getLevel()).withPosition(helper.absoluteVec(net.minecraft.world.phys.Vec3.ZERO)), command);
+        }
+        helper.succeedWhen(() -> expected.forEach((command, start) -> helper.assertTrue(
+            replies.get(command).stream().anyMatch(message -> message.startsWith(start)),
+            "/" + command + " replied " + replies.get(command))));
+    }
+
     /** Continents is listed with the normal world types, and only its overworld uses the mod's generation. */
     @GameTest
     public void continentsIsAnOptInWorldType(GameTestHelper helper) {
