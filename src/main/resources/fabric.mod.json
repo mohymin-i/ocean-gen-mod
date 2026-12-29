@@ -4,8 +4,9 @@
   "version": "${version}",
   "name": "Ocean Depths",
   "description": "Adds a \"Continents\" world type that brings back pre-1.7 style world generation: continents and archipelagos separated by oceans thousands of blocks wide. Select it under World Type when creating a world; Default worlds are unchanged.",
-  "authors": [],
+  "authors": ["mohymin-i"],
   "license": "MIT",
+  "icon": "assets/oceandepths/icon.png",
   "environment": "*",
   "entrypoints": {
     "main": [

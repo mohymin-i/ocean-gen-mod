@@ -1,5 +1,7 @@
 # Ocean Depths
 
+[![build](https://github.com/mohymin-i/ocean-gen-mod/actions/workflows/build.yml/badge.svg)](https://github.com/mohymin-i/ocean-gen-mod/actions/workflows/build.yml)
+
 Fabric mod for Minecraft Java 26.4.1 that adds a **Continents** world type: pre-1.7 style generation, with continents and archipelagos separated by oceans thousands of blocks wide, instead of modern generation where land dominates and oceans are closer to large lakes.
 
 The mod changes the terrain generator itself (continentalness, terrain shape and biome layout) the way world-generation mods such as TerraForged do. It does not just place structures or floating islands on top of vanilla terrain. Islands out at sea are the peaks of undersea mountain ranges and seamounts that rise from a sloping sea floor.
@@ -65,6 +67,14 @@ Figures are averages over 6 seeds, each sampled every 32 blocks over 65,536 × 6
 | Ocean decoration | `ContinentsDecoration` gives Continents generators their own view of the biome feature lists, with the `data/oceandepths/worldgen/placed_feature/*` features added |
 
 The mod never overrides vanilla's own worldgen files or adds features to vanilla biomes, and every hook checks for a Continents generator first, which is why other world types stay vanilla.
+
+## Engineering notes
+
+- **Decoration without side effects.** A feature's random seed is its position in the generator's feature list, so adding kelp to ocean biomes the usual way would have moved ores and trees in every world type. Continents generators get their own copy of the lists instead.
+- **Shared structure settings.** Structure placement is global to all world types. The mod rescales copies when a Continents world is created and leaves the originals alone. Density per area goes with 1/spacing², so spacing is divided by √multiplier.
+- **Measured, not guessed.** Monuments only generate in deep ocean, and Continents has about 2.5× vanilla's share of it, so halving their density still left too many. Counting them over 6 seeds led to ×0.4, which gives 0.97× vanilla's count.
+- **Proving Default is unchanged.** Two vanilla runs of the same seed already differ block for block, because decoration depends on the order chunks load. The tests compare the generator's inputs (structure placement and feature order) instead of saved worlds.
+- **Maps without chunks.** `/oceandepths map` samples the noise directly on background threads and finds each ocean point's distance to land with an exact Euclidean distance transform.
 
 ## Tuning
 
